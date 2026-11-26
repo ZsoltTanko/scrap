@@ -1,5 +1,4 @@
 import AppKit
-import Combine
 import ScrapCore
 import SwiftUI
 
@@ -55,7 +54,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var settingsWindowController = SettingsWindowController(model: EditorModel.shared)
     private var clickMonitors: [Any] = []
     private var keyMonitor: Any?
-    private var padObserver: AnyCancellable?
     private var policy = DisplayPolicy.current()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -93,15 +91,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.closeTransient() }
         }
         center.addObserver(forName: .closePopover, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.closeAndAttach() }
+            MainActor.assumeIsolated { self?.closeAll() }
         }
         center.addObserver(forName: .toggleSettings, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.toggleSettings() }
         }
 
         applyPolicy(initial: true)
-        // The icon follows the current pad's colour (Settings > General can turn that off).
-        padObserver = model.$pad.sink { [weak self] _ in self?.updateStatusImage() }
         installKeyMonitor()
 
         let hotKeys = HotKeyManager.shared
@@ -141,7 +137,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if DisplayPolicy.current() != policy { applyPolicy(initial: false) }
         applyLayout()
         applyAppIcon()
-        updateStatusImage()
     }
 
     /// Applies the icon setting (menu bar, Dock, both) and moves the editor between popover and window when that changed.
@@ -201,20 +196,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         item.button?.action = #selector(clicked)
         item.button?.sendAction(on: [.leftMouseUp, .rightMouseUp])
         statusItem = item
-        updateStatusImage()
+        item.button?.image = Self.menuBarImage()
     }
 
     private func removeStatusItem() {
         guard let item = statusItem else { return }
         NSStatusBar.system.removeStatusItem(item)
         statusItem = nil
-    }
-
-    /// The menu bar icon: the logo tinted with the current pad's colour, or the plain template image.
-    private func updateStatusImage() {
-        let tint = UserDefaults.standard.object(forKey: "tintMenuBar") as? Bool ?? true
-        let base = Self.menuBarImage()
-        statusItem?.button?.image = tint && base.isTemplate ? StatusIcon.tinted(base, with: PadColors.nsColor(for: EditorModel.shared.pad.number)) : base
     }
 
     /// The scrap logo as a template image (macOS tints it). Falls back to a symbol outside an app bundle.
@@ -306,15 +294,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.performClose(nil)
     }
 
-    /// The editor's close button (or Esc): closes everything, and a detached window goes back to being the dropdown
-    /// under the menu bar icon, which is how it opens by default. The hotkey and the icon only hide the window.
-    private func closeAndAttach() {
-        let wasWindow = policy.usesWindow
-        closeAll()
-        if wasWindow && policy.canAttach { UserDefaults.standard.set(false, forKey: "detached") }
-    }
-
-    /// Closes everything, the editor window included.
+    /// Closes everything, the editor window included. The close button, ⌘W, Esc, the hotkey and the icon all come here:
+    /// a window is only hidden, so it comes back at the same size and place, and never turns back into the dropdown.
     private func closeAll() {
         closeTransient()
         if windowController.isVisible { windowController.hide() }
@@ -374,7 +355,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 guard editorKey else { return event }
                 // "Escape closes the window" can be turned off in Settings > General.
                 guard UserDefaults.standard.object(forKey: "escCloses") as? Bool ?? true else { return event }
-                self.closeAndAttach()
+                self.closeAll()
                 return nil
             }
         }

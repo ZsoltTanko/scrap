@@ -151,7 +151,7 @@ struct TopBar: View {
             Button { NotificationCenter.default.post(name: .closePopover, object: nil) } label: {
                 Image(systemName: "xmark.circle")
             }
-            .help(windowed ? (canAttach ? "Close the window (back to the menu bar dropdown)" : "Hide the window") : "Close")
+            .help(windowed ? "Hide the window" : "Close")
             PadTabs(model: model, accent: accent)
             Spacer(minLength: 8)
             Button { model.showSearch = true } label: {

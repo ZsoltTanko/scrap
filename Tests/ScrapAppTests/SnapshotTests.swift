@@ -328,40 +328,7 @@ final class NestedEmphasisStyleTests: XCTestCase {
     }
 }
 
-@MainActor
-final class StatusIconTests: XCTestCase {
-    private func template() -> NSImage {
-        let image = NSImage(size: NSSize(width: 18, height: 18), flipped: false) { rect in
-            NSColor.black.setFill()
-            NSBezierPath(roundedRect: rect.insetBy(dx: 3, dy: 2), xRadius: 2, yRadius: 2).fill()
-            return true
-        }
-        image.isTemplate = true
-        return image
-    }
-
-    private func pixel(_ image: NSImage, x: Int, y: Int) -> NSColor {
-        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 36, pixelsHigh: 36, bitsPerSample: 8, samplesPerPixel: 4,
-                                   hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = NSGraphicsContext(bitmapImageRep: rep)
-        image.draw(in: NSRect(x: 0, y: 0, width: 36, height: 36))
-        NSGraphicsContext.restoreGraphicsState()
-        return rep.colorAt(x: x, y: y)!.usingColorSpace(.deviceRGB)!
-    }
-
-    func testTintedIconIsColouredNotATemplate() {
-        let tinted = StatusIcon.tinted(template(), with: NSColor(deviceRed: 1, green: 0.2, blue: 0.1, alpha: 1))
-        XCTAssertFalse(tinted.isTemplate, "a template would be recoloured by macOS")
-        XCTAssertEqual(tinted.size, NSSize(width: 18, height: 18))
-        let inside = pixel(tinted, x: 18, y: 18)
-        XCTAssertEqual(inside.alphaComponent, 1, accuracy: 0.05)
-        XCTAssertEqual(inside.redComponent, 1, accuracy: 0.05)
-        XCTAssertEqual(inside.greenComponent, 0.2, accuracy: 0.05)
-        let outside = pixel(tinted, x: 1, y: 1)
-        XCTAssertEqual(outside.alphaComponent, 0, accuracy: 0.05, "transparent parts stay transparent")
-    }
-
+final class PadColorTests: XCTestCase {
     func testEveryPadHasADistinctColourAndTheyRepeat() {
         let colors = (1...7).map { PadColors.nsColor(for: $0) }
         XCTAssertEqual(Set(colors.map(\.description)).count, 7)
