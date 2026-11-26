@@ -32,6 +32,23 @@ final class WindowSizeSyncTests: XCTestCase {
         return (controller, controller.window!)
     }
 
+    // MARK: Hiding and showing
+
+    func testClosingAndReopeningKeepsTheSizeAndPlace() {
+        let (controller, window) = shownController()
+        defer { window.close() }
+        // Moved and resized by hand (to whole cells, as dragging an edge does).
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: WindowSize.contentSize(cols: 40, rows: 20)))
+        frame.origin = NSPoint(x: 150, y: 120)
+        window.setFrame(frame, display: false)
+        controller.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification, object: window))
+        XCTAssertFalse(controller.windowShouldClose(window), "the close button and ⌘W only hide it")
+        XCTAssertFalse(controller.isVisible)
+        controller.show()
+        XCTAssertTrue(controller.isVisible)
+        XCTAssertEqual(window.frame, frame, "it comes back where it was, at the same size")
+    }
+
     // MARK: The arithmetic
 
     func testColumnsAndRowsRoundTripThroughASize() {

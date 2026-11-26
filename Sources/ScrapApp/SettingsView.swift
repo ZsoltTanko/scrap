@@ -35,7 +35,6 @@ struct SettingsView: View {
     @AppStorage("markers") private var markers = "hide"
     @AppStorage("autoList") private var autoList = true
     @AppStorage("keepIndent") private var keepIndent = true
-    @AppStorage("tintMenuBar") private var tintMenuBar = true
     @AppStorage("vibrant") private var vibrant = false
     @AppStorage("appIcon") private var appIcon = AppIcons.default
     @AppStorage("allowURLAdd") private var allowURLAdd = true
@@ -243,7 +242,6 @@ struct SettingsView: View {
                 Toggle("Keep above other windows", isOn: $windowFloating)
                 Toggle("Hotkey opens at the pointer", isOn: $windowFollowsPointer)
                 Toggle("Esc closes the window", isOn: $escCloses)
-                Toggle("Tint menu bar icon", isOn: $tintMenuBar).help("With the open pad's colour.")
             }
             row("Size") {
                 Stepper(value: $cols, in: WindowSize.colsRange) { Text("\(cols)").monospacedDigit() }

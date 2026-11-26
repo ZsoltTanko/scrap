@@ -40,6 +40,8 @@ final class DemoAssetsTests: XCTestCase {
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
         for button in [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton] { window.standardWindowButton(button)?.isHidden = true }
+        // Light or dark as chosen, like the app's own windows, whatever the Mac running this is set to.
+        window.appearance = NSAppearance(named: UserDefaults.standard.string(forKey: "appearance") == "light" ? .aqua : .darkAqua)
         window.contentView = NSHostingView(rootView: ContentView(model: model).environment(\.scrapWindowed, true))
         window.makeKeyAndOrderFront(nil)
         spin(0.6)
@@ -86,7 +88,7 @@ final class DemoAssetsTests: XCTestCase {
         try write(2, "# Groceries\n- [ ] oat milk\n- [ ] eggs\n- [ ] lemons")
         try write(3, "# Pasta recipe\nBoil the water, salt it well.\nSimmer the tomatoes with garlic and basil for 20 minutes.\nSave a cup of pasta water.")
         try write(4, "Call the dentist\nhttps://example.com/appointments")
-        UserDefaults.standard.set("cobalt2", forKey: "themeFamily")
+        UserDefaults.standard.set(Themes.defaultFamily, forKey: "themeFamily")
         UserDefaults.standard.set("dark", forKey: "appearance")
         UserDefaults.standard.set(15.0, forKey: "fontSize")
 
@@ -106,16 +108,14 @@ final class DemoAssetsTests: XCTestCase {
         model.showSearch = false
         spin(0.3)
 
-        // A light theme, in a window of its own.
-        UserDefaults.standard.set("gruvbox", forKey: "themeFamily")
+        // The light version of the theme, in a window of its own.
         UserDefaults.standard.set("light", forKey: "appearance")
         let light = makeWindow(model)
         find(light.contentView!)?.setSelectedRange(NSRange(location: 14, length: 0))
         try shot(light, "light.png", to: dir)
         light.close()
 
-        // The GIF: typing into an empty pad, ticking a task, then a search.
-        UserDefaults.standard.set("cobalt2", forKey: "themeFamily")
+        // The GIF: typing into an empty pad (its tab takes the heading as its title), then a search.
         UserDefaults.standard.set("dark", forKey: "appearance")
         model.open(number: 5)
         spin(0.5)

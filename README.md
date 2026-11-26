@@ -16,9 +16,9 @@ A free, open-source scratchpad that lives in your Mac's menu bar. A fixed set of
     brew tap Anubhavdxt/scrap https://github.com/Anubhavdxt/scrap && brew install scrap && scrap link
 
 - **Plain files:** pads are `1.md` … `N.md` in a folder you choose, iCloud Drive by default. No account, no lock-in, nothing to export
-- **Pads and search:** numbered colour dots at the top; switch with `⌘1`–`⌘9`, or search the text of every pad with `⌘K` (a typo still finds the word)
-- **Live Markdown:** styled as you type, and the `#`, `**` and backticks hide away from the line you're editing. 9 themes in dark and light, per-language colours in code blocks, and colour codes like `#0352BF` shown as chips
-- **Raw view:** `⌥⌘R` shows the same colours with every mark visible
+- **Tabs and search:** a tab for each pad, titled by the `# heading` on its first line (double-click a tab to rename it); switch with `⌘1`–`⌘9`, or search the text of every pad with `⌘K` (a typo still finds the word)
+- **Live Markdown:** styled as you type, and the `#`, `**` and backticks hide away from the line you're editing. 10 themes in dark and light (Squint, the default, has the plain macOS window colours), per-language colours in code blocks, and colour codes like `#0352BF` shown as chips
+- **Raw view:** `⌥⌘R`, or the eye at the top right, shows the same colours with every mark visible
 - **Light:** a native Swift app with no web view and no Electron, roughly 25–60 MB of memory and no CPU when idle
 - **Bullets and tasks:** `- [ ]` tasks and smart bullets (○ ● □ ■ ▷ ▶ ☆ ★ and more, plus your own) flip between open and done when you click them
 - **Menu bar, Dock or both:** a popover, or a resizable window you can pin above other windows
@@ -28,9 +28,9 @@ A free, open-source scratchpad that lives in your Mac's menu bar. A fixed set of
 Requires macOS 14 or later.
 
 <p align="center">
-  <img src="docs/screenshot-hero.png" width="32%" alt="Dark theme: headings, tasks and a code block">
+  <img src="docs/screenshot-hero.png" width="32%" alt="The Squint theme, dark: tabs titled by their headings, tasks and a code block">
   <img src="docs/screenshot-search.png" width="32%" alt="Search across all pads, with a typo">
-  <img src="docs/screenshot-light.png" width="32%" alt="A light theme">
+  <img src="docs/screenshot-light.png" width="32%" alt="The Squint theme, light">
 </p>
 
 ## Install
@@ -64,15 +64,17 @@ Building from source needs only the Xcode Command Line Tools (`xcode-select --in
 | Bold · italic · strikethrough · code | `⌘B` · `⌘I` · `⇧⌘X` · `⌘E` |
 | Divider · make task · check | `⌃-` · `⌃8` · `⌘↩` |
 | Raw or rendered | `⌥⌘R` |
+| Rename a tab | double-click it |
 | Font size | `⌘+` · `⌘−` · `⌘0` |
 | Settings | `⌘,` |
 
 A few things worth knowing:
 
 - Return continues a list (an empty item ends it) and keeps indentation; Tab and Shift-Tab indent.
-- Click a smart bullet or a task circle to flip it; ⌘Return does it from the keyboard. The `*` button in the footer opens a picker of bullets, dividers, arrows and symbols below the window.
+- Click a smart bullet or a task circle to flip it; ⌘Return does it from the keyboard.
+- A tab's title is the `# Title` line at the top of its pad's file. Double-click a tab (or right-click it) to rename it, which rewrites that line; editing the line renames the tab, and a pad without one shows its number. Files keep their `1.md` … `N.md` names.
 - URLs and `[text](url)` links are underlined; ⌘-click opens them.
-- Drag the popover by its top bar to turn it into a window; the pin then keeps the window above others, and the × brings back the dropdown. The footer tints with the open pad's colour, and shows counts for what you've selected.
+- Drag the popover by its top bar to turn it into a window; the pin then keeps the window above others, and the × brings back the dropdown.
 - Settings covers the shortcut, pad count and folder, theme, fonts, window size (in columns × rows), what shows in the menu bar and Dock, and launch at login.
 
 ## Configuration
@@ -91,7 +93,7 @@ Optional `~/.config/scrap/config.json`, shared by the app and the CLI:
     scrap://add?text=buy%20milk&pad=3      (pad is optional: it goes where `scrap add` would put it)
 
 - Percent-encode the text (a space is `%20`, a newline `%0A`); a `+` is a plain plus. The limit is 20 KB.
-- A link can never read a pad back, and an addition is announced in the footer. Turn it off in Settings > General.
+- A link can never read a pad back, and an addition is announced at the bottom of the window. Turn it off in Settings > General.
 - A browser bookmarklet that sends the page to scrap:
 
       javascript:location.href='scrap://add?text='+encodeURIComponent(document.title+'\n'+location.href)
