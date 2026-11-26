@@ -273,34 +273,4 @@ public enum ListEditing {
         let cursor = selection.location >= location ? selection.location + shift : selection.location
         return TextEdit(range: NSRange(location: location, length: 0), replacement: s, selection: NSRange(location: cursor, length: 0))
     }
-
-    /// Puts smart bullet `pair` (its open form) at the start of the cursor's line: it replaces a smart bullet or a
-    /// Markdown list marker already there, otherwise it goes in front of the text, after any indentation.
-    public static func insertSmartBullet(_ pair: Int, in text: String, selection: NSRange) -> TextEdit? {
-        guard SmartBullets.pairs.indices.contains(pair) else { return nil }
-        let ns = text as NSString
-        let line = line(at: selection.location, in: ns)
-        let base = line.range.location
-        let glyph = SmartBullets.pairs[pair].open
-        let glyphLength = (glyph as NSString).length
-
-        let range: NSRange, replacement: String
-        if let smart = SmartBullets.marker(in: line.text) {
-            range = NSRange(location: base + smart.indentLength, length: smart.glyphLength)
-            replacement = glyph
-        } else if let m = line.match {
-            // `- `, `1. ` or `- [ ] ` becomes the bullet and one space.
-            let start = m.range(at: 2).location
-            range = NSRange(location: base + start, length: m.range.upperBound - start)
-            replacement = glyph + " "
-        } else {
-            let indent = (String(line.text.prefix { $0 == " " || $0 == "\t" }) as NSString).length
-            range = NSRange(location: base + indent, length: 0)
-            replacement = glyph + " "
-        }
-        let delta = (replacement as NSString).length - range.length
-        let caret = selection.location >= range.upperBound ? selection.location + delta
-                  : selection.location > range.location ? range.location + glyphLength + (replacement == glyph ? 0 : 1) : selection.location
-        return TextEdit(range: range, replacement: replacement, selection: NSRange(location: max(0, caret), length: 0))
-    }
 }

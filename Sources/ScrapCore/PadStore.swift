@@ -27,11 +27,14 @@ public final class PadStore {
         return Pad(number: number, url: folder.appendingPathComponent("\(number).md"))
     }
 
-    /// All pads in order, with modification date and preview filled in.
+    /// All pads in order, with modification date, preview and title filled in.
     public func list() -> [Pad] {
         (1...count).map { n in
             var pad = pad(n)!
-            if let text = try? read(pad) { pad.preview = Pad.preview(of: text) }
+            if let text = try? read(pad) {
+                pad.preview = Pad.preview(of: text)
+                pad.title = PadTitle.title(of: text)
+            }
             pad.modified = (try? pad.url.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate) ?? .distantPast
             return pad
         }

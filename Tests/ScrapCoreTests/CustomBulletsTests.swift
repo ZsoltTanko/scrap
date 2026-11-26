@@ -138,21 +138,10 @@ final class CustomBulletsTests: XCTestCase {
         XCTAssertEqual(apply(ListEditing.toggleChecklist(in: text, selection: NSRange(location: 4, length: 0)), to: text), "🟢 ship it", "⌘Return")
     }
 
-    func testChoosingACustomBulletFromThePicker() {
-        SmartBullets.custom = [Pair(open: "◇", done: "◆")]
-        let edit = ListEditing.insertSmartBullet(8, in: "buy milk", selection: NSRange(location: 0, length: 0))
-        XCTAssertEqual(apply(edit, to: "buy milk"), "◇ buy milk")
-        XCTAssertNil(ListEditing.insertSmartBullet(9, in: "x", selection: NSRange(location: 0, length: 0)), "an index that is not there")
-    }
-
-    func testTheHighlighterAndPickerSeeCustomBullets() {
+    func testTheHighlighterSeesCustomBullets() {
         SmartBullets.custom = [Pair(open: "◇", done: "◆")]
         XCTAssertEqual(MarkdownHighlighter.spans(in: "◆ finished").compactMap(\.marker).first?.kind, .smartDone)
         XCTAssertNotNil(MarkdownHighlighter.spans(in: "◆ finished").first { $0.strike }, "done items are struck through")
-        let items = SymbolCatalog.groups[0].items.compactMap { item -> Int? in if case .smartBullet(let i) = item.kind { return i } else { return nil } }
-        XCTAssertEqual(items, Array(0..<9), "the picker lists the custom one after the built-ins")
-        XCTAssertEqual(SymbolCatalog.groups[0].items.last?.label, "◇◆")
-        XCTAssertEqual(SymbolCatalog.groups(custom: []).first?.items.count, 9, "the markdown task plus the 8 built in, whatever the global holds")
     }
 
     func testChangingThePairsRebuildsTheMatcher() throws {

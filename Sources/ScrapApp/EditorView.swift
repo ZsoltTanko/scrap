@@ -82,11 +82,6 @@ struct EditorView: NSViewRepresentable {
         context.coordinator.focusObserver = NotificationCenter.default.addObserver(forName: .focusEditor, object: nil, queue: .main) { [weak tv] _ in
             tv.flatMap { $0.window?.makeFirstResponder($0) }
         }
-        context.coordinator.symbolObserver = NotificationCenter.default.addObserver(forName: .insertSymbol, object: nil, queue: .main) { [weak tv, weak coordinator = context.coordinator] note in
-            // The picker is a window of its own, so the editor isn't the key window while it is open.
-            guard let tv, tv.window != nil, let request = note.object as? SymbolRequest else { return }
-            coordinator?.insert(request.kind, in: tv)
-        }
         context.coordinator.revealObserver = NotificationCenter.default.addObserver(forName: .revealRange, object: nil, queue: .main) { [weak tv] note in
             guard let location = note.userInfo?["location"] as? Int, let length = note.userInfo?["length"] as? Int else { return }
             // The pad's text arrives with the next SwiftUI update, so wait for it.
@@ -134,7 +129,6 @@ struct EditorView: NSViewRepresentable {
         var focusObserver: NSObjectProtocol?
         var revealObserver: NSObjectProtocol?
         var commandObserver: NSObjectProtocol?
-        var symbolObserver: NSObjectProtocol?
 
         init(_ parent: EditorView) { self.parent = parent }
 
@@ -170,7 +164,6 @@ struct EditorView: NSViewRepresentable {
             focusObserver.map(NotificationCenter.default.removeObserver)
             revealObserver.map(NotificationCenter.default.removeObserver)
             commandObserver.map(NotificationCenter.default.removeObserver)
-            symbolObserver.map(NotificationCenter.default.removeObserver)
         }
 
         func textDidChange(_ notification: Notification) {
@@ -213,22 +206,6 @@ struct EditorView: NSViewRepresentable {
         func toggleSmartBullet(at index: Int, in tv: NSTextView) {
             let saved = tv.selectedRange()
             if apply(SmartBullets.toggle(in: tv.string, at: index), to: tv) { tv.setSelectedRange(saved) }
-        }
-
-        /// Puts something chosen in the symbol picker into the text.
-        func insert(_ kind: SymbolItem.Kind, in tv: NSTextView) {
-            let text = tv.string, selection = tv.selectedRange()
-            let edit: TextEdit?
-            switch kind {
-            case .smartBullet(let pair): edit = ListEditing.insertSmartBullet(pair, in: text, selection: selection)
-            case .markdownTask:
-                // "Make this a task" never un-makes one.
-                let toggled = ListEditing.toggleTask(in: text, selection: selection)
-                edit = toggled?.replacement.isEmpty == true ? nil : toggled
-            case .divider(let line): edit = Formatting.insertDividerLine(line, in: text, selection: selection)
-            case .text(let string): edit = Formatting.insertText(string, in: text, selection: selection)
-            }
-            apply(edit, to: tv)
         }
 
         /// Runs a formatting or list command on the current selection.

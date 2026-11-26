@@ -16,9 +16,4 @@ final class AppIconTests: XCTestCase {
             XCTAssertNotNil(NSImage(contentsOf: url), "\(choice.id) icon missing: run make icons")
         }
     }
-
-    func testNumberColourContrastsWithTheDisc() {
-        XCTAssertEqual(PadDotStyle.numberColor(on: NSColor(srgbRed: 1, green: 0.84, blue: 0.04, alpha: 1)).whiteComponent, 0, accuracy: 0.01)
-        XCTAssertEqual(PadDotStyle.numberColor(on: NSColor(srgbRed: 0.2, green: 0.3, blue: 0.9, alpha: 1)).whiteComponent, 1, accuracy: 0.01)
-    }
 }

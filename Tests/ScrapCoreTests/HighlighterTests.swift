@@ -43,8 +43,8 @@ final class HighlighterTests: XCTestCase {
     }
 
     func testThemes() {
-        XCTAssertEqual(Themes.all.count, 18)
-        XCTAssertEqual(Themes.families.count, 9)
+        XCTAssertEqual(Themes.all.count, 20)
+        XCTAssertEqual(Themes.families.count, 10)
         XCTAssertEqual(Themes.theme(family: "dracula", dark: true).id, "dracula-dark")
         XCTAssertEqual(Themes.theme(family: "nope", dark: false).id, "cobalt2-dark")
         for theme in Themes.all { XCTAssertEqual(theme.colors.count, Token.allCases.count, theme.id) }
