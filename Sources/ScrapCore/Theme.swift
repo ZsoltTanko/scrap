@@ -19,7 +19,9 @@ public struct Theme: Identifiable, Sendable {
 }
 
 public enum Themes {
-    public static let all = generated
+    public static let all = squint + generated
+    /// The theme family a fresh install starts with.
+    public static let defaultFamily = "squint"
 
     public static var families: [(id: String, name: String)] {
         var seen = Set<String>()

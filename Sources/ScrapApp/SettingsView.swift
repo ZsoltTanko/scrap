@@ -25,7 +25,7 @@ struct SettingsView: View {
     /// The pane's height (taller only in tests, to measure how much room each tab needs).
     var height: CGFloat = SettingsView.size.height
     @ObservedObject private var hotkeys = HotKeyManager.shared
-    @AppStorage("themeFamily") private var family = "cobalt2"
+    @AppStorage("themeFamily") private var family = Themes.defaultFamily
     @AppStorage("appearance") private var appearance = Appearance.auto
     @AppStorage("fontSize") private var fontSize = EditorFont.defaultSize
     @AppStorage("fontFamily") private var fontFamily = EditorFont.systemFamily
@@ -36,7 +36,6 @@ struct SettingsView: View {
     @AppStorage("autoList") private var autoList = true
     @AppStorage("keepIndent") private var keepIndent = true
     @AppStorage("tintMenuBar") private var tintMenuBar = true
-    @AppStorage("showPadNumber") private var showPadNumber = false
     @AppStorage("vibrant") private var vibrant = false
     @AppStorage("appIcon") private var appIcon = AppIcons.default
     @AppStorage("allowURLAdd") private var allowURLAdd = true
@@ -332,7 +331,6 @@ struct SettingsView: View {
             Divider().padding(.vertical, 2)
             checks {
                 Toggle("Vibrant (see-through)", isOn: $vibrant).help("Lets the desktop show through, blurred.")
-                Toggle("Pad number in its dot", isOn: $showPadNumber)
             }
             row("Dock icon") { iconPicker }.help("Changes the Dock icon while scrap runs; Finder keeps the original.")
         }

@@ -538,9 +538,9 @@ final class RenderedFontTests: XCTestCase {
     }
 }
 
-/// The footer while text is selected, as a picture (opt-in).
+/// The editor with tabs, rendered, with a selection and raw, as pictures (opt-in).
 @MainActor
-final class SelectionFooterSnapshotTests: XCTestCase {
+final class EditorSnapshotTests: XCTestCase {
     func testRender() throws {
         guard let dir = ProcessInfo.processInfo.environment["SCRAP_SNAPSHOT_DIR"] else { throw XCTSkip("set SCRAP_SNAPSHOT_DIR to write snapshots") }
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("scrap-snaps-\(UUID().uuidString)")
@@ -746,99 +746,6 @@ final class SmartBulletEditorTests: XCTestCase {
         XCTAssertEqual(box.text, "○ item with text\nplain line")
     }
 
-    // MARK: The picker's choices
-
-    func testChoosingASmartBulletOnDifferentLines() {
-        let (_, tv, coordinator, box) = editor("buy milk\n- dash item\n● old\n1. numbered")
-        let ns = tv.string as NSString
-        for (needle, expected) in [("buy", "▷ buy milk"), ("dash", "▷ dash item"), ("old", "▷ old"), ("numbered", "▷ numbered")] {
-            tv.setSelectedRange(NSRange(location: ns.range(of: needle).location + 1, length: 0))
-            coordinator.insert(.smartBullet(2), in: tv)
-            XCTAssertTrue(box.text.contains(expected), "\(needle): \(box.text)")
-        }
-    }
-
-    func testChoosingTextADividerAndATask() {
-        let (_, tv, coordinator, box) = editor("alpha beta\nsecond line")
-        tv.setSelectedRange(NSRange(location: 5, length: 0))
-        coordinator.insert(.text("→"), in: tv)
-        XCTAssertEqual(box.text, "alpha→ beta\nsecond line")
-        XCTAssertEqual(tv.selectedRange(), NSRange(location: 6, length: 0), "the caret moves past it")
-
-        tv.setSelectedRange(NSRange(location: 3, length: 0))
-        coordinator.insert(.divider("────"), in: tv)
-        XCTAssertEqual(box.text, "alpha→ beta\n────\nsecond line")
-
-        tv.setSelectedRange(NSRange(location: tv.string.utf16.count, length: 0))
-        coordinator.insert(.markdownTask, in: tv)
-        XCTAssertTrue(box.text.hasSuffix("- [ ] second line"))
-        coordinator.insert(.markdownTask, in: tv)
-        XCTAssertTrue(box.text.hasSuffix("- [ ] second line"), "choosing task again on a task changes nothing")
-    }
-
-    func testEveryItemInTheCatalogCanBeInserted() {
-        let (_, tv, coordinator, box) = editor("x")
-        for group in SymbolCatalog.groups {
-            for item in group.items {
-                box.text = "line"
-                tv.string = "line"
-                tv.setSelectedRange(NSRange(location: 4, length: 0))
-                let before = tv.string
-                coordinator.insert(item.kind, in: tv)
-                XCTAssertNotEqual(tv.string, before, "\(group.name): \(item.label) did something")
-            }
-        }
-    }
-
-    func testChoosingAnItemInsertsAndClosesThePicker() {
-        let item = SymbolCatalog.groups[2].items[0]   // a bullet character
-        var inserted: SymbolItem.Kind?
-        var closed = false
-        let a = NotificationCenter.default.addObserver(forName: .insertSymbol, object: nil, queue: nil) { note in inserted = (note.object as? SymbolRequest)?.kind }
-        let b = NotificationCenter.default.addObserver(forName: .closeSymbols, object: nil, queue: nil) { _ in closed = true }
-        defer { NotificationCenter.default.removeObserver(a); NotificationCenter.default.removeObserver(b) }
-        SymbolPicker.send(item)
-        XCTAssertEqual(inserted, item.kind)
-        XCTAssertTrue(closed)
-    }
-
-    func testInsertionWorksWhileTheEditorIsNotTheKeyWindow() {
-        // The picker is a window of its own, so when something is chosen the editor's window is not key.
-        let (window, tv, _, box) = editor("alpha beta")
-        XCTAssertFalse(window.isKeyWindow)
-        tv.setSelectedRange(NSRange(location: 5, length: 0))
-        SymbolRequest(.text("→")).post()
-        XCTAssertEqual(box.text, "alpha→ beta")
-        SymbolRequest(.smartBullet(0)).post()
-        XCTAssertEqual(box.text, "○ alpha→ beta")
-    }
-
-    func testThePickerAnchorsToTheStarButtonInTheFooter() throws {
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("scrap-anchor-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: home.appendingPathComponent("pads"), withIntermediateDirectories: true)
-        let old = getenv("HOME").map { String(cString: $0) }
-        setenv("HOME", home.path, 1)
-        defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
-        defer { UserDefaults.standard.removeObject(forKey: "sayHiDone") }
-        let size = WindowSize.current()
-        let view = NSHostingView(rootView: ContentView(model: EditorModel()).frame(width: size.width, height: size.height))
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = view
-        window.isReleasedWhenClosed = false
-        window.orderFront(nil)   // anchors are only offered in a window that is showing
-        defer { window.close() }
-        view.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        let anchor = try XCTUnwrap(SymbolAnchor.view, "the footer's * button registers itself")
-        XCTAssertTrue(anchor.window === window)
-        let inWindow = anchor.convert(anchor.bounds, to: nil)
-        XCTAssertLessThan(inWindow.midY, window.contentLayoutRect.height * 0.15, "it sits in the footer, at the bottom of the window")
-        XCTAssertGreaterThan(inWindow.midX, window.contentLayoutRect.width * 0.6, "towards the right, with the other footer buttons")
-        XCTAssertFalse(anchor.isFlipped, "so .minY puts the picker below it")
-    }
-
     // MARK: Raw mode and bold (follow-up to the heavier bold)
 
     func testBoldIsHeavyInRawModeToo() {
@@ -848,91 +755,6 @@ final class SmartBulletEditorTests: XCTestCase {
         let font = tv.textStorage!.attribute(.font, at: r.location, effectiveRange: nil) as! NSFont
         XCTAssertTrue(font.isFixedPitch, "raw is monospaced")
         XCTAssertGreaterThanOrEqual(EditorFont.weight(of: font), NSFont.Weight.heavy.rawValue - 0.01)
-    }
-}
-
-/// The picker as a picture (opt-in).
-@MainActor
-final class PickerSnapshotTests: XCTestCase {
-    func testRender() throws {
-        guard let dir = ProcessInfo.processInfo.environment["SCRAP_SNAPSHOT_DIR"] else { throw XCTSkip("set SCRAP_SNAPSHOT_DIR to write snapshots") }
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("scrap-pick-\(UUID().uuidString)")
-        let pads = home.appendingPathComponent("pads")
-        try FileManager.default.createDirectory(at: pads, withIntermediateDirectories: true)
-        let old = getenv("HOME").map { String(cString: $0) }
-        setenv("HOME", home.path, 1)
-        defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
-        try "# Weekend\n○ call the dentist\n● book the flights\n✅ pay rent\n❌ fix the bike\n☆ ideas\n– dash item\n➕ plus item\n−  minus item\n✓ checked\nSee https://example.com".write(to: pads.appendingPathComponent("1.md"), atomically: true, encoding: .utf8)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
-        defer { UserDefaults.standard.removeObject(forKey: "sayHiDone") }
-        let model = EditorModel()
-        let size = WindowSize.current()
-        let view = NSHostingView(rootView: ContentView(model: model).frame(width: size.width, height: size.height))
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = view
-        view.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.5))
-        func shot(_ name: String) throws {
-            RunLoop.main.run(until: Date().addingTimeInterval(0.5))
-            view.layoutSubtreeIfNeeded()
-            let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
-            view.cacheDisplay(in: view.bounds, to: rep)
-            try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-            try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: dir).appendingPathComponent(name))
-        }
-        try shot("bullets.png")
-        // The picker's own content (it opens as a popover below the footer, not over the note).
-        let picker = NSHostingView(rootView: SymbolPicker().background(Color(nsColor: .windowBackgroundColor)))
-        picker.frame = NSRect(origin: .zero, size: SymbolPicker.size)
-        let pickerWindow = NSWindow(contentRect: picker.frame, styleMask: [.titled], backing: .buffered, defer: false)
-        pickerWindow.contentView = picker
-        picker.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        let rep = try XCTUnwrap(picker.bitmapImageRepForCachingDisplay(in: picker.bounds))
-        picker.cacheDisplay(in: picker.bounds, to: rep)
-        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: dir).appendingPathComponent("picker.png"))
-    }
-}
-
-/// The picker as a real popover: where does it land?
-@MainActor
-final class SymbolPopoverPlacementTests: XCTestCase {
-    func testThePickerOpensBelowTheEditorAndNotOverIt() throws {
-        _ = NSApplication.shared
-        guard let screen = NSScreen.main?.visibleFrame, screen.height > 700 else { throw XCTSkip("needs a display with room below a window") }
-        let home = FileManager.default.temporaryDirectory.appendingPathComponent("scrap-place-\(UUID().uuidString)")
-        try FileManager.default.createDirectory(at: home.appendingPathComponent("pads"), withIntermediateDirectories: true)
-        let old = getenv("HOME").map { String(cString: $0) }
-        setenv("HOME", home.path, 1)
-        defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
-        defer { UserDefaults.standard.removeObject(forKey: "sayHiDone") }
-
-        let size = CGSize(width: 560, height: 300)
-        let view = NSHostingView(rootView: ContentView(model: EditorModel()).frame(width: size.width, height: size.height))
-        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
-        window.contentView = view
-        // Near the top of the screen, so there is room underneath.
-        window.setFrameTopLeftPoint(NSPoint(x: screen.minX + 200, y: screen.maxY - 40))
-        window.orderFront(nil)
-        view.layoutSubtreeIfNeeded()
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        let anchor = try XCTUnwrap(SymbolAnchor.view)
-
-        let popover = NSPopover()
-        popover.behavior = .applicationDefined
-        popover.contentViewController = NSHostingController(rootView: SymbolPicker())
-        popover.contentSize = SymbolPicker.size
-        popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .minY)
-        defer { popover.performClose(nil); window.orderOut(nil) }
-        RunLoop.main.run(until: Date().addingTimeInterval(0.4))
-        let picker = try XCTUnwrap(popover.contentViewController?.view.window).frame
-        let editor = window.frame
-        XCTAssertLessThanOrEqual(picker.maxY, editor.minY + 20, "the picker hangs below the window (its arrow may overlap the window's bottom edge): picker \(picker), window \(editor)")
-        XCTAssertFalse(picker.intersects(editor.insetBy(dx: 0, dy: 20)), "so it doesn't cover the note: picker \(picker), window \(editor)")
-        XCTAssertEqual(picker.midX, anchor.convert(anchor.bounds, to: nil).midX + editor.minX, accuracy: 40, "under the * button")
     }
 }
 
@@ -1070,15 +892,6 @@ final class CustomBulletEditorTests: XCTestCase {
         XCTAssertNotNil(tv.textStorage!.attribute(.scrapSmartBullet, at: custom.location, effectiveRange: nil))
     }
 
-    func testChoosingTheCustomBulletFromThePickerAndItsListing() {
-        let (_, tv, box) = editor("buy milk", bullets: [pair])
-        let coordinator = tv.delegate as! EditorView.Coordinator
-        tv.setSelectedRange(NSRange(location: 2, length: 0))
-        coordinator.insert(.smartBullet(8), in: tv)
-        XCTAssertEqual(box.text, "◇ buy milk")
-        let labels = SymbolCatalog.groups(custom: [pair])[0].items.map(\.label)
-        XCTAssertEqual(labels.last, "◇◆")
-    }
 }
 
 /// Settings > Appearance with a couple of custom bullets, as a picture (opt-in).

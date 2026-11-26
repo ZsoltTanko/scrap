@@ -10,10 +10,7 @@ extension Notification.Name {
     static let editorCommand = Notification.Name("scrap.editorCommand")
     /// The popover's top bar was dragged: turn the popover into a window under the pointer. `object` is the drag event.
     static let detachDrag = Notification.Name("scrap.detachDrag")
-    static let insertSymbol = Notification.Name("scrap.insertSymbol")
-    static let toggleSymbols = Notification.Name("scrap.toggleSymbols")
     static let revealRange = Notification.Name("scrap.revealRange")
-    static let closeSymbols = Notification.Name("scrap.closeSymbols")
 }
 
 /// Formatting and list commands sent from menus and buttons to the text view.
@@ -23,15 +20,8 @@ enum EditorCommand: String {
     func post() { NotificationCenter.default.post(name: .editorCommand, object: nil, userInfo: ["command": rawValue]) }
 }
 
-/// Something chosen in the symbol picker, to be put into the text at the cursor.
-final class SymbolRequest {
-    let kind: SymbolItem.Kind
-    init(_ kind: SymbolItem.Kind) { self.kind = kind }
-    func post() { NotificationCenter.default.post(name: .insertSymbol, object: self) }
-}
-
 /// Where a button registers itself so a popover can attach to it. The editor can exist twice (the popover's and the
-/// window's, each with its own gear and `*` button), so every one that has been put in a window is kept, and the one in
+/// window's, each with its own gear), so every one that has been put in a window is kept, and the one in
 /// a window that is showing is the one to attach to.
 final class AnchorRegistry {
     private struct Weak { weak var view: NSView? }
@@ -52,12 +42,6 @@ enum SettingsAnchor {
     static var view: NSView? { registry.view }
 }
 
-/// The `*` footer button registers itself here so the symbol picker can open below it.
-enum SymbolAnchor {
-    static let registry = AnchorRegistry()
-    static var view: NSView? { registry.view }
-}
-
 /// The editor's home. Depending on the Settings it is a popover hanging from the menu bar icon, or a normal window
 /// (detached, or when there is no menu bar icon), with a menu bar icon, a Dock icon, or both. A settings popover attaches
 /// to the gear in either. Popovers are dismissed here (click elsewhere, Esc, app switch); the window stays until closed.
@@ -66,7 +50,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private let popover = NSPopover()
     private let settingsPopover = NSPopover()
-    private let symbolPopover = NSPopover()
     private lazy var windowController = EditorWindowController(model: EditorModel.shared)
     /// Settings in a window of its own while the editor is a window; the popover is for the editor popover.
     private lazy var settingsWindowController = SettingsWindowController(model: EditorModel.shared)
@@ -86,9 +69,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsPopover.behavior = .applicationDefined
         settingsPopover.contentViewController = hosting(SettingsView(model: model))
         settingsPopover.contentSize = SettingsView.size
-        symbolPopover.behavior = .applicationDefined
-        symbolPopover.contentViewController = hosting(SymbolPicker())
-        symbolPopover.contentSize = SymbolPicker.size
         applyLayout()
         windowController.onHide = { [weak self] in self?.settingsWindowController.hide() }
 
@@ -97,23 +77,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 model.flush()
                 self?.settingsPopover.performClose(nil)
-                self?.symbolPopover.performClose(nil)
                 self?.updateClickMonitors()
             }
         }
-        for pop in [settingsPopover, symbolPopover] {
-            center.addObserver(forName: NSPopover.willCloseNotification, object: pop, queue: .main) { [weak self] _ in
-                MainActor.assumeIsolated { self?.updateClickMonitors() }
-            }
+        center.addObserver(forName: NSPopover.willCloseNotification, object: settingsPopover, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateClickMonitors() }
         }
         center.addObserver(forName: .detachDrag, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.detachByDrag() }
-        }
-        center.addObserver(forName: .toggleSymbols, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.toggleSymbols() }
-        }
-        center.addObserver(forName: .closeSymbols, object: nil, queue: .main) { [weak self] _ in
-            MainActor.assumeIsolated { self?.closeSymbolsAndRefocus() }
         }
         center.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.defaultsChanged() }
@@ -217,7 +188,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         popover.appearance = appearance
         settingsPopover.appearance = appearance
-        symbolPopover.appearance = appearance
         windowController.applySettings()
         settingsWindowController.applySettings()
     }
@@ -333,7 +303,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Closes the things that are dismissed by clicking away: the settings popover and the editor popover.
     private func closeTransient() {
         settingsPopover.performClose(nil)
-        symbolPopover.performClose(nil)
         popover.performClose(nil)
     }
 
@@ -357,7 +326,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if policy.usesWindow {
             // The editor is a window, so settings is one too: it stays until its close button is pressed.
             if settingsWindowController.isVisible { settingsWindowController.hide(); return }
-            symbolPopover.performClose(nil)
             if !windowController.isVisible { windowController.show() }
             settingsWindowController.show(beside: windowController.window)
             return
@@ -366,7 +334,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             settingsPopover.performClose(nil)
             return
         }
-        symbolPopover.performClose(nil)
         guard editorVisible else {
             show()
             // Let the editor lay out so the gear exists before the settings attach to it.
@@ -391,42 +358,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updateClickMonitors()
     }
 
-    // MARK: Symbol picker
-
-    /// The `*` button opens the picker below the editor (so it doesn't cover the note), and closes it again.
-    private func toggleSymbols() {
-        if symbolPopover.isShown {
-            symbolPopover.performClose(nil)
-            return
-        }
-        settingsPopover.performClose(nil)
-        guard editorVisible else {
-            show()
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in self?.presentSymbols() }
-            return
-        }
-        presentSymbols()
-    }
-
-    private func presentSymbols() {
-        guard !symbolPopover.isShown else { return }
-        let button = SymbolAnchor.view.flatMap { $0.window?.isVisible == true ? $0 : nil }
-        guard let anchor = button ?? shownEditorView ?? popover.contentViewController?.view else { return }
-        let rect = button == nil
-            ? NSRect(x: anchor.bounds.maxX - 90, y: anchor.isFlipped ? anchor.bounds.maxY - 28 : 4, width: 24, height: 24)
-            : anchor.bounds
-        // Below the button, which is at the bottom of the editor: the picker hangs off the bottom edge, clear of the text.
-        symbolPopover.show(relativeTo: rect, of: anchor, preferredEdge: .minY)
-        updateClickMonitors()
-    }
-
-    /// A choice was made: close the picker and give the editor the keyboard back.
-    private func closeSymbolsAndRefocus() {
-        symbolPopover.performClose(nil)
-        (policy.usesWindow ? windowController.window : popover.contentViewController?.view.window)?.makeKey()
-        DispatchQueue.main.async { NotificationCenter.default.post(name: .focusEditor, object: nil) }
-    }
-
     // MARK: Dismissal
 
     /// Esc: closes settings first, then the editor, unless an overlay (palette, clear, say hi) is using the key.
@@ -435,8 +366,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated {
                 guard event.keyCode == 53, !HotKeyManager.shared.isRecording, let self else { return event }
                 let model = EditorModel.shared
-                if self.symbolPopover.isShown { self.symbolPopover.performClose(nil); return nil }
-                if model.showSearch || model.showClear || model.showSayHi { return event }
+                // Esc belongs to an overlay that is open, or to the tab title being edited (it cancels the rename).
+                if model.showSearch || model.showClear || model.showSayHi || model.renamingTab != nil { return event }
                 if self.settingsPopover.isShown { self.settingsPopover.performClose(nil); return nil }
                 if self.settingsWindowController.isKey { self.settingsWindowController.hide(); return nil }
                 let editorKey = self.policy.usesWindow ? self.windowController.isKey : self.popover.isShown
@@ -454,7 +385,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func updateClickMonitors() {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
-            let wanted = self.popover.isShown || self.settingsPopover.isShown || self.symbolPopover.isShown
+            let wanted = self.popover.isShown || self.settingsPopover.isShown
             if wanted, self.clickMonitors.isEmpty { self.installClickMonitors() }
             if !wanted { self.clickMonitors.forEach(NSEvent.removeMonitor); self.clickMonitors = [] }
         }
@@ -466,14 +397,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }) { clickMonitors.append(global) }
         if let click = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown], handler: { [weak self] event in
             MainActor.assumeIsolated {
-                guard let self, self.settingsPopover.isShown || self.symbolPopover.isShown else { return event }
+                guard let self, self.settingsPopover.isShown else { return event }
                 let editorWindows = [self.popover.contentViewController?.view.window, self.windowController.window]
                 guard editorWindows.contains(where: { $0 != nil && $0 === event.window }) else { return event }
-                // A click in the editor closes the pane that is open, except on its own button, which toggles it.
-                for (pane, anchor) in [(self.settingsPopover, SettingsAnchor.view), (self.symbolPopover, SymbolAnchor.view)] where pane.isShown {
-                    if let anchor, anchor.bounds.insetBy(dx: -6, dy: -6).contains(anchor.convert(event.locationInWindow, from: nil)) { continue }
-                    pane.performClose(nil)
-                }
+                // A click in the editor closes the settings, except on the gear, which toggles them.
+                if let anchor = SettingsAnchor.view, anchor.bounds.insetBy(dx: -6, dy: -6).contains(anchor.convert(event.locationInWindow, from: nil)) { return event }
+                self.settingsPopover.performClose(nil)
                 return event
             }
         }) { clickMonitors.append(click) }

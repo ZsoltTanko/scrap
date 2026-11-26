@@ -46,6 +46,30 @@ final class EditorModelTests: XCTestCase {
         while !condition() && Date() < end { RunLoop.main.run(mode: .default, before: Date().addingTimeInterval(0.05)) }
     }
 
+    // MARK: Tab titles
+
+    func testTheOpenTabsTitleFollowsTheTextAndOthersComeFromTheirFiles() throws {
+        try put("# Groceries\n- milk", 2)
+        let model = EditorModel()
+        XCTAssertEqual(model.title(of: 2), "Groceries")
+        XCTAssertNil(model.title(of: 1))
+        model.text = "# Ideas\nfirst"
+        XCTAssertEqual(model.title(of: 1), "Ideas", "the open tab follows along as you type, before anything is saved")
+    }
+
+    func testRenamingATabRewritesTheHeadingInItsFile() throws {
+        try put("- milk\n", 2)
+        let model = EditorModel()
+        model.retitle(1, to: "Inbox")
+        XCTAssertEqual(read(1), "# Inbox\n", "the open pad is saved straight away")
+        XCTAssertEqual(model.text, "# Inbox\n")
+        model.retitle(2, to: "Groceries")
+        XCTAssertEqual(read(2), "# Groceries\n\n- milk\n", "a pad that isn't open is rewritten on disk")
+        XCTAssertEqual(model.title(of: 2), "Groceries")
+        model.retitle(2, to: "")
+        XCTAssertEqual(read(2), "- milk\n", "an empty title takes the heading out")
+    }
+
     // MARK: Starting up
 
     func testStartsOnPadOneAndRestoresTheLastPad() throws {

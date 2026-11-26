@@ -11,7 +11,7 @@ final class EditorModel: ObservableObject {
     @Published private(set) var pads: [Pad] = []
     @Published private(set) var pad: Pad
     @Published private(set) var padCount: Int
-    /// The editor's current selection, for the footer's counts.
+    /// The editor's current selection.
     @Published var selection = NSRange(location: 0, length: 0)
     @Published private(set) var folder: URL
     @Published private(set) var error: String?
@@ -20,6 +20,8 @@ final class EditorModel: ObservableObject {
     @Published var showSearch = false
     @Published var showClear = false
     @Published var showSayHi: Bool
+    /// The pad whose tab title is being edited, if one is.
+    @Published var renamingTab: Int?
 
     private var store: PadStore
     private var lastSaved = ""
@@ -84,6 +86,25 @@ final class EditorModel: ObservableObject {
         UserDefaults.standard.set(target.number, forKey: Self.lastPadKey)
         lastSaved = content
         text = content
+    }
+
+    /// A pad's title (its `# heading`). The open pad's comes from the editor, so its tab follows along as you type.
+    func title(of number: Int) -> String? {
+        number == pad.number ? PadTitle.title(of: text) : pads.first { $0.number == number }?.title
+    }
+
+    /// Sets a pad's title by writing or replacing its `# heading` line; an empty title removes the heading.
+    func retitle(_ number: Int, to title: String) {
+        if number == pad.number {
+            text = PadTitle.retitled(text, to: title)
+            flush()
+            return
+        }
+        guard let target = store.pad(number) else { return }
+        do {
+            try store.write(PadTitle.retitled(try store.read(target), to: title), to: target)
+            refreshPads()
+        } catch { report("Rename failed: \(error.localizedDescription)") }
     }
 
     /// The text of every pad (the open one from memory, so unsaved edits are searched too).
@@ -159,7 +180,7 @@ final class EditorModel: ObservableObject {
     }
 
     /// Acts on a `scrap://` link (see `ScrapURL`). Links can come from anywhere, so they can open a pad or add text and
-    /// nothing else; adding says so in the footer and can be turned off in Settings.
+    /// nothing else; adding says so in a notice and can be turned off in Settings.
     @discardableResult
     func handle(_ url: URL) -> LinkOutcome {
         switch ScrapURL.parse(url) {

@@ -24,7 +24,7 @@ struct ContentView: View {
     /// Blur radius, in points, of the editor behind a panel that sits over it (search, Say hi, the clear confirmation).
     static let overlayBlur: CGFloat = 0.6
     @ObservedObject var model: EditorModel
-    @AppStorage("themeFamily") private var family = "cobalt2"
+    @AppStorage("themeFamily") private var family = Themes.defaultFamily
     @AppStorage("appearance") private var appearance = Appearance.auto
     @AppStorage("fontSize") private var fontSize = EditorFont.defaultSize
     @AppStorage("fontFamily") private var fontFamily = EditorFont.systemFamily
@@ -44,16 +44,14 @@ struct ContentView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            TopBar(model: model)
+            TopBar(model: model, accent: Color(nsColor: NSColor(hex: theme.accent)))
                 .background(Color(nsColor: NSColor(hex: theme.background)))   // solid: only the editor is see-through
             Divider()
             EditorView(text: $model.text, theme: theme, fontSize: fontSize, fontFamily: fontFamily, wrap: wrapLines,
                        colorHighlights: colorHighlights, colorChips: colorChips, markers: markers, rendered: rendered,
-                       selectionColor: PadColors.nsColor(for: model.pad.number), selection: $model.selection, customBullets: customBullets,
+                       selection: $model.selection, customBullets: customBullets,
                        vibrant: vibrant, blur: overlayOpen ? Self.overlayBlur : 0)
-            Divider()
-            StatusLine(model: model)
-                .background(footerBackground)
+                .overlay(alignment: .bottom) { NoticeBanner(error: model.error, notice: model.notice) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         // A touch of blur on what is behind the search panel, so it reads as the thing in front.
@@ -67,13 +65,6 @@ struct ContentView: View {
         .onChange(of: model.showSearch) { _, open in if !open { refocus() } }
         .onChange(of: model.showClear) { _, open in if !open { refocus() } }
         .onChange(of: model.showSayHi) { _, open in if !open { refocus() } }
-    }
-
-    /// The theme's background, with a little of the open pad's colour in it.
-    private var footerBackground: Color {
-        let base = NSColor(hex: theme.background)
-        let tinted = FooterTint.color(background: base, pad: PadColors.nsColor(for: model.pad.number), strength: theme.isDark ? 0.18 : 0.14)
-        return Color(nsColor: tinted)   // solid, like the top bar
     }
 
     private func refocus() {
@@ -122,7 +113,7 @@ struct ContentView: View {
             ZStack {
                 Color.black.opacity(0.3).onTapGesture { model.showClear = false }
                 VStack(spacing: 12) {
-                    Text("Clear “\(model.pad.name)”?").font(.headline)
+                    Text("Clear “\(model.title(of: model.pad.number) ?? model.pad.name)”?").font(.headline)
                     Text("This can't be undone.").font(.caption).foregroundStyle(.secondary)
                     HStack {
                         Button("Cancel") { model.showClear = false }.keyboardShortcut(.cancelAction)
@@ -143,45 +134,50 @@ struct ContentView: View {
 }
 
 struct TopBar: View {
+    /// The height of the bar.
+    static let height: CGFloat = 28
     @ObservedObject var model: EditorModel
+    /// The theme's accent, for the open tab.
+    let accent: Color
     @Environment(\.scrapWindowed) private var windowed
     @AppStorage("iconMode") private var iconMode = IconMode.menuBar
     @AppStorage("windowFloating") private var windowFloating = false
+    @AppStorage("rendered") private var rendered = true
 
     private var canAttach: Bool { iconMode != .dock }
 
     var body: some View {
-        ZStack {
-            PadDots(model: model)
-            HStack(spacing: 12) {
-                Button { NotificationCenter.default.post(name: .closePopover, object: nil) } label: {
-                    Image(systemName: "xmark.circle")
-                }
-                .help(windowed ? (canAttach ? "Close the window (back to the menu bar dropdown)" : "Hide the window") : "Close")
-                Spacer()
-                Button { model.showSearch = true } label: {
-                    Image(systemName: "magnifyingglass")
-                }
-                .help("Search all pads (⌘K)")
-                if windowed {
-                    // Keeps the window above other windows. (Dragging the popover's top bar is what turns it into a window.)
-                    Button { windowFloating.toggle() } label: {
-                        Image(systemName: windowFloating ? "pin.fill" : "pin")
-                    }
-                    .help(windowFloating ? "Stop keeping this window above others" : "Keep this window above other windows")
-                }
-                Button { NotificationCenter.default.post(name: .toggleSettings, object: nil) } label: {
-                    Image(systemName: "gearshape")
-                }
-                .background(GearAnchor())
-                .help("Settings (⌘,)")
+        HStack(spacing: 10) {
+            Button { NotificationCenter.default.post(name: .closePopover, object: nil) } label: {
+                Image(systemName: "xmark.circle")
             }
-            .buttonStyle(.plain)
-            .font(.system(size: 16))
-            .foregroundStyle(.secondary)
+            .help(windowed ? (canAttach ? "Close the window (back to the menu bar dropdown)" : "Hide the window") : "Close")
+            PadTabs(model: model, accent: accent)
+            Spacer(minLength: 8)
+            Button { model.showSearch = true } label: {
+                Image(systemName: "magnifyingglass")
+            }
+            .help("Search all pads (⌘K)")
+            if windowed {
+                // Keeps the window above other windows. (Dragging the popover's top bar is what turns it into a window.)
+                Button { windowFloating.toggle() } label: {
+                    Image(systemName: windowFloating ? "pin.fill" : "pin")
+                }
+                .help(windowFloating ? "Stop keeping this window above others" : "Keep this window above other windows")
+            }
+            Button { NotificationCenter.default.post(name: .toggleSettings, object: nil) } label: {
+                Image(systemName: "gearshape")
+            }
+            .background(GearAnchor())
+            .help("Settings (⌘,)")
+            Button { rendered.toggle() } label: { Image(systemName: rendered ? "eye" : "eye.slash") }
+                .help(rendered ? "Show raw markdown (⌥⌘R)" : "Show rendered text (⌥⌘R)")
         }
+        .buttonStyle(.plain)
+        .font(.system(size: 12))
+        .foregroundStyle(.secondary)
         .padding(.horizontal, 10)
-        .frame(height: 34)
+        .frame(height: Self.height)
         .background { if windowed { WindowDragHandle() } else if canAttach { DetachDragHandle() } }
     }
 }
@@ -220,124 +216,113 @@ enum DetachDrag {
     }
 }
 
-struct PadDots: View {
+/// The pads as tabs. A tab shows its pad's title (the `# heading` on its first line), or its number when it has none;
+/// the open tab is in the theme's accent. Double-click a tab, or right-click it, to rename it.
+struct PadTabs: View {
     @ObservedObject var model: EditorModel
+    let accent: Color
     @Local private var hovered: Int?
-    @AppStorage("showPadNumber") private var showNumber = false
+    @Local private var draft = ""
+    @FocusState private var fieldFocused: Bool
+
+    /// The widest a tab grows before its title is cut short.
+    static let maxTabWidth: CGFloat = 120
 
     var body: some View {
         HStack(spacing: 2) {
-            ForEach(model.pads) { pad in dot(pad) }
+            ForEach(model.pads) { pad in
+                if model.renamingTab == pad.number { field(pad.number) } else { tab(pad) }
+            }
         }
+        .font(.system(size: 12))
     }
 
-    private func dot(_ pad: Pad) -> some View {
+    private func tab(_ pad: Pad) -> some View {
         let current = pad.number == model.pad.number
-        let color = PadColors.color(for: pad.number)
-        let style = PadDotStyle.make(current: current, empty: pad.isEmpty)
-        return ZStack {
-            if style.halo > 0 { Circle().fill(color.opacity(0.22)).frame(width: style.diameter + style.halo * 2, height: style.diameter + style.halo * 2) }
-            Circle().fill(color.opacity(style.fillOpacity)).frame(width: style.diameter, height: style.diameter)
-            if style.ringWidth > 0 {
-                Circle().strokeBorder(color.opacity(style.ringOpacity), lineWidth: style.ringWidth).frame(width: style.diameter, height: style.diameter)
-            }
-            if showNumber {
-                Text("\(pad.number)")
-                    .font(.system(size: pad.number > 9 ? 7 : 9, weight: .bold, design: .rounded))
-                    .foregroundStyle(current ? Color(nsColor: PadDotStyle.numberColor(on: PadColors.nsColor(for: pad.number))) : color)
-            } else if style.innerDot > 0 { Circle().fill(color).frame(width: style.innerDot, height: style.innerDot) }
+        let title = model.title(of: pad.number)
+        let style: AnyShapeStyle = current ? AnyShapeStyle(accent) : (pad.isEmpty ? AnyShapeStyle(.tertiary) : AnyShapeStyle(.secondary))
+        return CappedWidth(max: Self.maxTabWidth) {
+            Text(title ?? "\(pad.number)")
+                .fontWeight(current ? .medium : .regular)
+                .lineLimit(1)
+                .truncationMode(.tail)
+                .foregroundStyle(style)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 3)
         }
-        .scaleEffect(hovered == pad.number && !current ? 1.15 : 1)
-        .animation(.easeOut(duration: 0.12), value: hovered)
-        .animation(.spring(duration: 0.25), value: current)
-        .frame(width: PadDotStyle.slot, height: PadDotStyle.slot)
+        .background(RoundedRectangle(cornerRadius: 5).fill(current ? accent.opacity(0.15) : Color.primary.opacity(hovered == pad.number ? 0.07 : 0)))
         .contentShape(Rectangle())
         .onHover { inside in hovered = inside ? pad.number : (hovered == pad.number ? nil : hovered) }
-        .help(pad.isEmpty ? "Pad \(pad.number)" : "Pad \(pad.number): \(pad.preview)")
         .onTapGesture { model.open(pad) }
+        .simultaneousGesture(TapGesture(count: 2).onEnded { startRenaming(pad.number) })
+        .contextMenu { Button("Rename…") { startRenaming(pad.number) } }
+        .help(title.map { "\($0) (⌘\(pad.number))" } ?? "Pad \(pad.number). Double-click to give it a title")
+    }
+
+    private func field(_ number: Int) -> some View {
+        TextField("Title", text: $draft)
+            .textFieldStyle(.plain)
+            .focused($fieldFocused)
+            .onSubmit { commit(number) }
+            .onExitCommand { finishRenaming() }
+            .onChange(of: fieldFocused) { _, focused in if !focused { commit(number) } }
+            .onAppear { DispatchQueue.main.async { fieldFocused = true } }
+            .padding(.horizontal, 7)
+            .padding(.vertical, 3)
+            .frame(width: Self.maxTabWidth)
+            .background(RoundedRectangle(cornerRadius: 5).strokeBorder(accent.opacity(0.6), lineWidth: 1))
+    }
+
+    private func startRenaming(_ number: Int) {
+        model.open(number: number)
+        draft = model.title(of: number) ?? ""
+        model.renamingTab = number
+    }
+
+    private func commit(_ number: Int) {
+        guard model.renamingTab == number else { return }   // Return already saved it before the field lost focus
+        model.retitle(number, to: draft)
+        finishRenaming()
+    }
+
+    private func finishRenaming() {
+        model.renamingTab = nil
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .focusEditor, object: nil) }
     }
 }
 
-struct StatusLine: View {
-    @ObservedObject var model: EditorModel
+/// Sizes its one view to fit its content, but never wider than `max`. (A `frame(maxWidth:)` would instead grow to
+/// fill the room it is offered, so a row of tabs would share the bar out equally and cut titles short.)
+struct CappedWidth: Layout {
+    let max: CGFloat
 
-    private var selectedText: String? {
-        let r = model.selection
-        let text = model.text as NSString
-        guard r.length > 0, r.upperBound <= text.length else { return nil }
-        return text.substring(with: r)
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let width = Swift.min(proposal.width ?? .infinity, max)
+        return subviews.first?.sizeThatFits(ProposedViewSize(width: width, height: proposal.height)) ?? .zero
     }
 
-    private var stats: String {
-        if let selected = selectedText { return TextStats.summary(selected, selection: true) }
-        return TextStats.summary(model.text)
-    }
-
-    /// When the current pad's file was last written, if it has been.
-    private var savedAt: Date? {
-        guard let date = model.pads.first(where: { $0.number == model.pad.number })?.modified, date > .distantPast else { return nil }
-        return date
-    }
-
-    var body: some View {
-        let color = PadColors.color(for: model.pad.number)
-        HStack(spacing: 8) {
-            // The dot is solid for the pad, and a pale ring while text is selected (the counts are then the selection's).
-            Circle()
-                .fill(selectedText == nil ? color : color.opacity(0.25))
-                .overlay(Circle().stroke(color, lineWidth: selectedText == nil ? 0 : 1.5))
-                .frame(width: 8, height: 8)
-            ViewThatFits(in: .horizontal) {
-                message(showSaved: true)
-                message(showSaved: false)
-            }
-            Spacer(minLength: 4)
-            FooterButtons(model: model)
-        }
-        .font(.system(size: 11))
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 12)
-        .frame(height: 26)
-    }
-
-    @ViewBuilder private func message(showSaved: Bool) -> some View {
-        if let error = model.error {
-            Text(error).foregroundStyle(.red).lineLimit(1)
-        } else if let notice = model.notice {
-            Text(notice).foregroundStyle(.orange).lineLimit(1)
-        } else {
-            HStack(spacing: 8) {
-                Text(stats).lineLimit(1).fixedSize()
-                if showSaved, let savedAt {
-                    Rectangle().fill(.secondary.opacity(0.35)).frame(width: 1, height: 12)
-                    // Re-evaluated every 20 seconds so "just now" ages into "1 min ago".
-                    TimelineView(.periodic(from: .now, by: 20)) { context in
-                        Text(RelativeTime.sentence(for: savedAt, now: context.date)).lineLimit(1).fixedSize()
-                    }
-                }
-            }
-        }
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        subviews.first?.place(at: bounds.origin, proposal: ProposedViewSize(width: bounds.width, height: bounds.height))
     }
 }
 
-/// Symbols, raw/rendered and share buttons at the right of the footer. Formatting lives in the Format menu and its shortcuts.
-struct FooterButtons: View {
-    @ObservedObject var model: EditorModel
-    @AppStorage("rendered") private var rendered = true
+/// An error or a notice (a sync conflict, text added by a link), at the bottom of the editor while there is one.
+struct NoticeBanner: View {
+    let error: String?
+    let notice: String?
 
     var body: some View {
-        HStack(spacing: 10) {
-            Button { NotificationCenter.default.post(name: .toggleSymbols, object: nil) } label: { Image(systemName: "asterisk") }
-                .background(SymbolButtonAnchor())
-                .help("Bullets, dividers and symbols")
-            Button { rendered.toggle() } label: { Image(systemName: rendered ? "eye" : "eye.slash") }
-                .help(rendered ? "Show raw markdown (⌥⌘R)" : "Show rendered text (⌥⌘R)")
-            ShareLink(item: model.text) { Image(systemName: "square.and.arrow.up") }
-                .disabled(model.text.isEmpty)
-                .help("Share this pad")
+        if let message = error ?? notice {
+            Text(message)
+                .font(.system(size: 11))
+                .foregroundStyle(error == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                .lineLimit(2)
+                .padding(.horizontal, 10)
+                .padding(.vertical, 5)
+                .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 7))
+                .padding(8)
+                .transition(.opacity)
         }
-        .buttonStyle(.plain)
-        .font(.system(size: 12))
     }
 }
 
@@ -348,19 +333,6 @@ struct GearAnchor: NSViewRepresentable {
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             if window != nil { SettingsAnchor.registry.register(self) }
-        }
-    }
-
-    func makeNSView(context: Context) -> NSView { AnchorView() }
-    func updateNSView(_ view: NSView, context: Context) {}
-}
-
-/// Lets the symbol picker open below the `*` button (see `GearAnchor`).
-struct SymbolButtonAnchor: NSViewRepresentable {
-    final class AnchorView: NSView {
-        override func viewDidMoveToWindow() {
-            super.viewDidMoveToWindow()
-            if window != nil { SymbolAnchor.registry.register(self) }
         }
     }
 

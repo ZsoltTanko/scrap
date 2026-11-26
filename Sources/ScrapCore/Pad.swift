@@ -8,12 +8,15 @@ public struct Pad: Identifiable, Hashable {
     public var modified: Date
     /// First non-empty line, Markdown markers stripped. Empty when the pad has no content.
     public var preview: String
+    /// The pad's `# heading` title (see `PadTitle`), if it has one.
+    public var title: String?
 
-    public init(number: Int, url: URL, modified: Date = .distantPast, preview: String = "") {
+    public init(number: Int, url: URL, modified: Date = .distantPast, preview: String = "", title: String? = nil) {
         self.number = number
         self.url = url
         self.modified = modified
         self.preview = preview
+        self.title = title
     }
 
     public var name: String { "Pad \(number)" }

@@ -47,7 +47,7 @@ final class LinkTests: XCTestCase {
         XCTAssertEqual(read(2), "existing\n\nmore\nlines\n")
     }
 
-    func testAddAnnouncesItselfInTheFooter() {
+    func testAddAnnouncesItself() {
         let model = EditorModel()
         model.handle(url("scrap://add?text=hello&pad=3"))
         XCTAssertEqual(model.notice, "Added to pad 3 from a link")
