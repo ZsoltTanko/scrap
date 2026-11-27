@@ -18,6 +18,8 @@ final class EditorModel: ObservableObject {
     /// A short, non-error message (for example after merging a sync conflict).
     @Published private(set) var notice: String?
     @Published var showSearch = false
+    /// Whether the search looks through every pad (⌘K and the search button) or only the open one (⌘F).
+    @Published private(set) var searchesAllPads = true
     @Published var showClear = false
     @Published var showSayHi: Bool
     /// The pad whose tab title is being edited, if one is.
@@ -105,6 +107,17 @@ final class EditorModel: ObservableObject {
             try store.write(PadTitle.retitled(try store.read(target), to: title), to: target)
             refreshPads()
         } catch { report("Rename failed: \(error.localizedDescription)") }
+    }
+
+    /// Opens the search panel, over every pad or over the open pad only.
+    func openSearch(allPads: Bool) {
+        searchesAllPads = allPads
+        showSearch = true
+    }
+
+    /// What the open search looks through: every pad, or only the open one (its text from the editor, unsaved edits too).
+    func searchTexts() -> [(number: Int, text: String)] {
+        searchesAllPads ? padTexts() : [(pad.number, text)]
     }
 
     /// The text of every pad (the open one from memory, so unsaved edits are searched too).

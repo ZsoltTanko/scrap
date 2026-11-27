@@ -27,6 +27,8 @@ public struct SearchResult: Equatable {
 /// nearest lines are offered instead.
 public enum PadSearch {
     public static let maxWords = 6
+    /// The most lines shown from any one pad, so one pad can't crowd out the others.
+    public static let hitsPerPad = 3
     private static let compare: NSString.CompareOptions = [.caseInsensitive, .diacriticInsensitive]
     /// How much of the pad is shown either side of the match.
     private static let before = 50
@@ -44,7 +46,10 @@ public enum PadSearch {
         var score: Double
     }
 
-    public static func search(_ query: String, in pads: [(number: Int, text: String)], limit: Int = 30, perPad: Int = 3) -> SearchResult {
+    /// With `lineByLine`, as for finding in one pad, every matching line is listed in the order it comes (no cap per pad),
+    /// each shown on its own; otherwise the best matches come first, with the text around them across line breaks.
+    public static func search(_ query: String, in pads: [(number: Int, text: String)], limit: Int = 30, perPad: Int = hitsPerPad,
+                              lineByLine: Bool = false) -> SearchResult {
         let words = query.split(whereSeparator: \.isWhitespace).prefix(maxWords).map(String.init)
         guard !words.isEmpty else { return .empty }
         let folded: [String] = words.map(fold)
@@ -84,7 +89,7 @@ public enum PadSearch {
         }
 
         let ranked = chosen.sorted { a, b in
-            if a.score != b.score { return a.score > b.score }
+            if !lineByLine, a.score != b.score { return a.score > b.score }
             if a.pad != b.pad { return a.pad < b.pad }
             return a.line < b.line
         }
@@ -92,9 +97,9 @@ public enum PadSearch {
         var hits: [SearchHit] = []
         for candidate in ranked {
             let count = perPadCount[candidate.pad, default: 0]
-            if count >= perPad { continue }
+            if !lineByLine && count >= perPad { continue }
             perPadCount[candidate.pad] = count + 1
-            hits.append(makeHit(candidate, in: texts[candidate.pad] ?? ""))
+            hits.append(makeHit(candidate, in: texts[candidate.pad] ?? "", within: lineByLine ? candidate.lineRange : nil))
             if hits.count >= limit { break }
         }
         return SearchResult(hits: hits, isClosest: closest)
@@ -205,13 +210,15 @@ public enum PadSearch {
 
     // MARK: Display
 
-    private static func makeHit(_ c: Candidate, in pad: NSString) -> SearchHit {
+    /// `bounds` keeps the text shown inside that part of the pad (one line); without it, it runs across line breaks.
+    private static func makeHit(_ c: Candidate, in pad: NSString, within bounds: NSRange? = nil) -> SearchHit {
         let absolute = merged(c.ranges).map { NSRange(location: c.lineRange.location + $0.location, length: $0.length) }
         let first = absolute.first ?? NSRange(location: c.lineRange.location, length: 0)
+        let area = bounds ?? NSRange(location: 0, length: pad.length)
 
-        // The text around the first match, running across line breaks, with runs of whitespace as one space.
-        let start = max(0, first.location - before)
-        let stop = min(pad.length, first.upperBound + after)
+        // The text around the first match, with runs of whitespace as one space.
+        let start = max(area.location, first.location - before)
+        let stop = min(area.upperBound, first.upperBound + after)
         let window = pad.rangeOfComposedCharacterSequences(for: NSRange(location: start, length: stop - start))
         var shown = ""
         var offsets = [Int](repeating: 0, count: window.length + 1)   // pad offset in the window -> offset in `shown`
@@ -232,8 +239,13 @@ public enum PadSearch {
 
         var matches: [NSRange] = []
         var lead = 0
-        if window.location > 0, hasText(in: NSRange(location: 0, length: window.location), of: pad) { shown = "…" + shown; lead = 1 }
-        if window.upperBound < pad.length, hasText(in: NSRange(location: window.upperBound, length: pad.length - window.upperBound), of: pad) { shown += "…" }
+        if window.location > area.location, hasText(in: NSRange(location: area.location, length: window.location - area.location), of: pad) {
+            shown = "…" + shown
+            lead = 1
+        }
+        if window.upperBound < area.upperBound, hasText(in: NSRange(location: window.upperBound, length: area.upperBound - window.upperBound), of: pad) {
+            shown += "…"
+        }
         for r in absolute {
             let clipped = NSIntersectionRange(r, window)
             if clipped.length == 0 { continue }

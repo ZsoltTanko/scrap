@@ -16,7 +16,7 @@ struct SearchField: NSViewRepresentable {
         field.isBordered = false
         field.drawsBackground = false
         field.focusRingType = .none
-        field.font = .systemFont(ofSize: 15)
+        field.font = .systemFont(ofSize: 13)
         field.lineBreakMode = .byTruncatingTail
         field.cell?.sendsActionOnEndEditing = false
         field.delegate = context.coordinator

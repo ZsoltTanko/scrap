@@ -77,8 +77,8 @@ struct ContentView: View {
     /// Hidden buttons carry the keyboard shortcuts; the popover has no menu bar of its own.
     private var shortcuts: some View {
         Group {
-            Button("Search") { model.showSearch = true }.keyboardShortcut("k")
-            Button("Find") { model.showSearch = true }.keyboardShortcut("f")
+            Button("Search All Pads") { model.openSearch(allPads: true) }.keyboardShortcut("k")
+            Button("Find in This Pad") { model.openSearch(allPads: false) }.keyboardShortcut("f")
             Button("Next Pad") { model.step(1) }.keyboardShortcut("]")
             Button("Previous Pad") { model.step(-1) }.keyboardShortcut("[")
             Button("Next Pad (Tab)") { model.step(1) }.keyboardShortcut(.tab, modifiers: .control)
@@ -101,10 +101,11 @@ struct ContentView: View {
                 Color.black.opacity(0.3).onTapGesture { model.showSearch = false }
                 VStack {
                     SearchView(model: model)
+                        .id(model.searchesAllPads)   // ⌘K and ⌘F each start their own search
                         .background(.regularMaterial)
-                        .clipShape(RoundedRectangle(cornerRadius: 10))
-                        .shadow(radius: 12)
-                        .padding(.top, 56)
+                        .clipShape(RoundedRectangle(cornerRadius: 8))
+                        .shadow(radius: 8)
+                        .padding(.top, TopBar.height + 6)   // just under the top bar
                     Spacer(minLength: 0)
                 }
             }
@@ -154,7 +155,7 @@ struct TopBar: View {
             .help(windowed ? "Hide the window" : "Close")
             PadTabs(model: model, accent: accent)
             Spacer(minLength: 8)
-            Button { model.showSearch = true } label: {
+            Button { model.openSearch(allPads: true) } label: {
                 Image(systemName: "magnifyingglass")
             }
             .help("Search all pads (⌘K)")

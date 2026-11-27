@@ -99,7 +99,7 @@ final class DemoAssetsTests: XCTestCase {
         try shot(window, "hero.png", to: dir)
 
         // Search, with a typo.
-        model.showSearch = true
+        model.openSearch(allPads: true)
         spin(0.4)
         guard let field = window.firstResponder as? NSTextView else { return XCTFail("the search field has no keyboard") }
         for ch in "recipie" { field.insertText(String(ch), replacementRange: field.selectedRange()); spin(0.05) }
@@ -126,7 +126,7 @@ final class DemoAssetsTests: XCTestCase {
         try type("tram pass\n\n```sh\nscrap add \"pack sunscreen\"\n```\n", into: window, every: 6, frame: frame)
         model.open(number: 1)
         spin(0.4); try frame(); try frame()
-        model.showSearch = true
+        model.openSearch(allPads: true)
         spin(0.4)
         guard let search = window.firstResponder as? NSTextView else { return XCTFail("the search field has no keyboard") }
         for ch in "tomatoes" { search.insertText(String(ch), replacementRange: search.selectedRange()); spin(0.05); if index % 1 == 0 { try frame() } }
