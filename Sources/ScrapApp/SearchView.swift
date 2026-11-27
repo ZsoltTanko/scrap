@@ -1,35 +1,43 @@
 import ScrapCore
 import SwiftUI
 
-/// ⌘K / ⌘F: search the text of every pad.
+/// ⌘K searches the text of every pad, best matches first; ⌘F only the open pad, every matching line in order.
 struct SearchView: View {
+    /// The panel's width.
+    static let width: CGFloat = 340
+    /// The size of the result text.
+    static let fontSize: CGFloat = 12
     @ObservedObject var model: EditorModel
     @StateObject private var search: SearchModel
+    private let allPads: Bool
 
     init(model: EditorModel) {
         self.model = model
-        _search = StateObject(wrappedValue: SearchModel(pads: { model.padTexts() }))
+        let allPads = model.searchesAllPads
+        self.allPads = allPads
+        _search = StateObject(wrappedValue: SearchModel(lineByLine: !allPads, pads: { model.searchTexts() }))
     }
 
     var body: some View {
         VStack(spacing: 0) {
-            HStack(spacing: 8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
-                SearchField(text: $search.query, placeholder: "Search all pads",
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 11)).foregroundStyle(.secondary)
+                SearchField(text: $search.query, placeholder: allPads ? "Search all pads" : "Find in this pad",
                             onMove: search.move, onSubmit: activate, onCancel: { model.showSearch = false })
-                    .frame(height: 22)
+                    .frame(height: 18)
             }
-            .padding(12)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
             Divider()
             content
         }
-        .frame(width: 380)
+        .frame(width: Self.width)
         .fixedSize(horizontal: false, vertical: true)
     }
 
     @ViewBuilder private var content: some View {
         if search.isBlank {
-            note("Type to search every pad")
+            note(allPads ? "Type to search every pad" : "Type to search this pad")
         } else if search.result.hits.isEmpty {
             note("No matches")
         } else {
@@ -37,8 +45,8 @@ struct SearchView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: 0) {
                         if search.result.isClosest {
-                            Text("Closest matches").font(.caption).foregroundStyle(.secondary)
-                                .padding(.horizontal, 12).padding(.top, 8).padding(.bottom, 2)
+                            Text("Closest matches").font(.system(size: 10)).foregroundStyle(.secondary)
+                                .padding(.horizontal, 10).padding(.top, 5).padding(.bottom, 1)
                         }
                         ForEach(Array(search.result.hits.enumerated()), id: \.element.id) { index, hit in
                             row(hit, selected: index == search.selection)
@@ -51,29 +59,30 @@ struct SearchView: View {
                     if search.result.hits.indices.contains(new) { proxy.scrollTo(search.result.hits[new].id) }
                 }
             }
-            .frame(maxHeight: 240)
+            .frame(maxHeight: 220)
         }
     }
 
     private func note(_ text: String) -> some View {
-        Text(text).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 14)
+        Text(text).font(.system(size: 11)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.vertical, 7)
     }
 
     private func row(_ hit: SearchHit, selected: Bool) -> some View {
-        HStack(alignment: .top, spacing: 10) {
-            // Which tab the hit is in: its title, or its number.
-            Text(model.title(of: hit.pad) ?? "\(hit.pad)")
-                .font(.system(size: 11))
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
-                .frame(width: 64, alignment: .leading)
-                .padding(.top, 2)
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            if allPads {
+                // Which tab the hit is in: its title, or its number.
+                Text(model.title(of: hit.pad) ?? "\(hit.pad)")
+                    .font(.system(size: 10))
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(width: 56, alignment: .leading)
+            }
             Text(highlighted(hit)).lineLimit(2).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
         }
-        .font(.system(size: 13))
-        .padding(.horizontal, 12)
-        .padding(.vertical, 6)
+        .font(.system(size: Self.fontSize))
+        .padding(.horizontal, 10)
+        .padding(.vertical, 4)
         .background(selected ? Color.accentColor.opacity(0.25) : .clear)
         .contentShape(Rectangle())
     }
@@ -84,7 +93,7 @@ struct SearchView: View {
         for range in hit.matches where NSMaxRange(range) <= ns.length {
             guard let r = Range(range, in: hit.text), let a = AttributedString.Index(r.lowerBound, within: text),
                   let b = AttributedString.Index(r.upperBound, within: text) else { continue }
-            text[a..<b].font = .system(size: 13, weight: .bold)
+            text[a..<b].font = .system(size: Self.fontSize, weight: .bold)
             text[a..<b].backgroundColor = Color.accentColor.opacity(0.3)
         }
         return text

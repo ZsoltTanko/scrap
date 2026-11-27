@@ -38,6 +38,20 @@ final class SearchTests: XCTestCase {
         XCTAssertTrue(texts.contains { $0.number == 2 && $0.text.contains("needle") })
     }
 
+    func testFindSearchesOnlyTheOpenPadAndSearchCoversEveryPad() throws {
+        try write(1, "milk in one")
+        try write(2, "milk in two")
+        let model = EditorModel()
+        model.text = "milk in one, edited"
+        model.openSearch(allPads: false)   // ⌘F
+        XCTAssertTrue(model.showSearch)
+        XCTAssertEqual(model.searchTexts().map(\.number), [1])
+        XCTAssertEqual(model.searchTexts().first?.text, "milk in one, edited", "the editor's text, unsaved edits too")
+        model.showSearch = false
+        model.openSearch(allPads: true)    // ⌘K and the search button
+        XCTAssertEqual(Set(model.searchTexts().map(\.number)), [1, 2])
+    }
+
     func testOpeningAResultSwitchesPadAndClosesSearch() throws {
         try write(3, "alpha\nfind the needle here")
         let model = EditorModel()
@@ -129,6 +143,18 @@ final class SearchModelTests: XCTestCase {
         await m.settle()
         XCTAssertEqual(reads, 1, "the pads are kept for later queries")
         XCTAssertEqual(m.searches, 2)
+    }
+
+    func testOnePadSearchListsEveryMatchingLine() async {
+        let pad: [(number: Int, text: String)] = [(1, (1...6).map { "milk \($0)" }.joined(separator: "\n"))]
+        let everyPad = SearchModel(debounce: .zero, pads: { pad })
+        everyPad.query = "milk"
+        await everyPad.settle()
+        XCTAssertEqual(everyPad.result.hits.count, PadSearch.hitsPerPad, "across pads, a few lines from each")
+        let onePad = SearchModel(debounce: .zero, lineByLine: true, pads: { pad })
+        onePad.query = "milk"
+        await onePad.settle()
+        XCTAssertEqual(onePad.result.hits.map(\.line), Array(1...6), "in one pad, every line, in order")
     }
 
     func testNoMatchesClearsEarlierResults() async {

@@ -55,7 +55,7 @@ Do not run `sudo make`: it leaves root-owned files in `build/` that break the ne
 ## Pads
 - [ ] Tabs: one per pad, titled by the `# heading` on its first line, or its number when it has none; the open tab is in the accent colour, empty pads are dimmer; titles are only cut short (…) when the bar runs out of room; hovering a tab lightens it; clicking switches; the tooltip shows the title and its ⌘ number
 - [ ] Renaming a tab: double-click it (or right-click > Rename…) to edit the title in place; Return or clicking elsewhere saves it as the file's first-line heading (written or replaced), Esc cancels and leaves the window open, an empty title removes the heading; typing a `# heading` on the first line renames the open tab as you type
-- [ ] ⌘] and ⌘[ (and ⌃Tab, ⌃⇧Tab) go to the next and previous pad, wrapping from the last pad to the first and back, whatever the pad count; ⌘1–⌘9 jump to pads; ⌘K or ⌘F opens search with the field already focused (type, ↑↓, Return opens the pad and selects the match, Esc closes); a typo ("recipie") still finds "recipe" under "Closest matches"
+- [ ] ⌘] and ⌘[ (and ⌃Tab, ⌃⇧Tab) go to the next and previous pad, wrapping from the last pad to the first and back, whatever the pad count; ⌘1–⌘9 jump to pads; ⌘K opens search over every pad and ⌘F over the open pad only (every matching line of it, no tab names in the list), each with the field already focused (type, ↑↓, Return opens the pad and selects the match, Esc closes); a typo ("recipie") still finds "recipe" under "Closest matches"
 - [ ] ⇧⌘⌫ clears the pad after a confirmation (and Esc cancels it)
 - [ ] Changing the pad count in Settings hides and restores pads without losing text
 

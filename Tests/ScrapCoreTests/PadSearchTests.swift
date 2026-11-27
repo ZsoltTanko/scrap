@@ -13,6 +13,24 @@ final class PadSearchTests: XCTestCase {
         XCTAssertEqual(search("x", []), .empty)
     }
 
+    func testLineByLineListsEveryMatchInOrderEachOnItsOwnLine() {
+        let pad = "# Groceries\n- oat milk\n- eggs\n- milk chocolate\n- almond milk\n- milk for the cat"
+        let result = PadSearch.search("milk", in: [(1, pad)], lineByLine: true)
+        XCTAssertEqual(result.hits.map(\.line), [2, 4, 5, 6], "in the order the lines come, not best first")
+        XCTAssertEqual(result.hits.map(\.text), ["- oat milk", "- milk chocolate", "- almond milk", "- milk for the cat"],
+                       "only the line itself, not its neighbours")
+        XCTAssertEqual((result.hits[0].text as NSString).substring(with: result.hits[0].matches[0]), "milk")
+        XCTAssertEqual((pad as NSString).substring(with: result.hits[3].target), "milk", "the target is still in the pad's own text")
+        XCTAssertEqual(PadSearch.search("milk", in: [(1, pad)]).hits.count, PadSearch.hitsPerPad, "best first, a few per pad")
+    }
+
+    func testLineByLineCutsALongLineInsideTheLine() {
+        let long = String(repeating: "word ", count: 30) + "needle" + String(repeating: " word", count: 30)
+        let hit = PadSearch.search("needle", in: [(1, "before\n" + long + "\nafter")], lineByLine: true).hits[0]
+        XCTAssertTrue(hit.text.hasPrefix("…") && hit.text.hasSuffix("…"))
+        XCTAssertFalse(hit.text.contains("before") || hit.text.contains("after"), "nothing from the other lines")
+    }
+
     func testFindsTextCaseAndAccentInsensitively() {
         let r = search("CAFE", ["Meet at the café\nnothing"])
         XCTAssertEqual(r.hits.count, 1)

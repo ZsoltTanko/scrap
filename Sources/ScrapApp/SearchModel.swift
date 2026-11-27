@@ -12,6 +12,7 @@ final class SearchModel: ObservableObject {
     @Published var selection = 0
 
     private let pads: () -> [(number: Int, text: String)]
+    private let lineByLine: Bool
     private let debounce: Duration
     /// The pads are read once, at the first search, not on every keystroke.
     private var snapshot: [(number: Int, text: String)]?
@@ -20,8 +21,10 @@ final class SearchModel: ObservableObject {
     private var generation = 0
     private var task: Task<Void, Never>?
 
-    init(debounce: Duration = .milliseconds(120), pads: @escaping () -> [(number: Int, text: String)]) {
+    /// `lineByLine` lists every matching line in order, each on its own (see `PadSearch.search`).
+    init(debounce: Duration = .milliseconds(120), lineByLine: Bool = false, pads: @escaping () -> [(number: Int, text: String)]) {
         self.debounce = debounce
+        self.lineByLine = lineByLine
         self.pads = pads
     }
 
@@ -50,7 +53,8 @@ final class SearchModel: ObservableObject {
             let texts = self.snapshot ?? self.pads()
             self.snapshot = texts
             self.searches += 1
-            let found = await Task.detached(priority: .userInitiated) { PadSearch.search(q, in: texts) }.value
+            let lineByLine = self.lineByLine
+            let found = await Task.detached(priority: .userInitiated) { PadSearch.search(q, in: texts, lineByLine: lineByLine) }.value
             guard !Task.isCancelled, mine == self.generation else { return }
             self.result = found
             self.selection = 0
