@@ -5,7 +5,7 @@ import SwiftUI
 
 /// Settings pane shown in a popover attached to the gear. Uses the selected editor theme.
 struct SettingsView: View {
-    static let size = CGSize(width: 440, height: 410)
+    static let size = CGSize(width: 440, height: 444)
 
     /// Four tabs, like Tot's: what you will touch most, how it looks, how it edits, and a page about scrap.
     private enum Tab: String, CaseIterable, Identifiable {
@@ -24,7 +24,8 @@ struct SettingsView: View {
     @ObservedObject var model: EditorModel
     /// The pane's height (taller only in tests, to measure how much room each tab needs).
     var height: CGFloat = SettingsView.size.height
-    @ObservedObject private var hotkeys = HotKeyManager.shared
+    @ObservedObject private var showHideKey = HotKeyManager.showHide
+    @ObservedObject private var onTopKey = HotKeyManager.onTop
     @AppStorage("themeFamily") private var family = Themes.defaultFamily
     @AppStorage("appearance") private var appearance = Appearance.auto
     @AppStorage("fontSize") private var fontSize = EditorFont.defaultSize
@@ -236,8 +237,13 @@ struct SettingsView: View {
                 .labelsHidden()
                 .frame(width: 220)
             }
-            row("Show or hide") { ShortcutRecorder(accent: accent, dim: dim) }
-            if let error = hotkeys.error { note(error).foregroundStyle(.red) }
+            row("Show or hide") { ShortcutRecorder(manager: showHideKey, accent: accent, dim: dim) }
+            if let error = showHideKey.error { note(error).foregroundStyle(.red) }
+            row("Open on top") {
+                ShortcutRecorder(manager: onTopKey, accent: accent, dim: dim)
+                    .help("Opens the window above other windows until you hide it, without changing “Keep above other windows”.")
+            }
+            if let error = onTopKey.error { note(error).foregroundStyle(.red) }
             checks {
                 Toggle("Keep above other windows", isOn: $windowFloating)
                 Toggle("Hotkey opens at the pointer", isOn: $windowFollowsPointer)
@@ -546,15 +552,15 @@ struct SettingsView: View {
 
 /// Click, then press a new global shortcut.
 struct ShortcutRecorder: View {
+    @ObservedObject var manager: HotKeyManager
     let accent: Color
     let dim: Color
-    @ObservedObject private var manager = HotKeyManager.shared
     @Local private var monitor: Any?
 
     var body: some View {
         HStack(spacing: 8) {
             Button { manager.isRecording ? stop() : start() } label: {
-                Text(manager.isRecording ? "Press keys…" : manager.label)
+                Text(manager.isRecording ? "Press keys…" : manager.label ?? "Not set")
                     .font(.system(size: 12, design: .monospaced))
                     .padding(.horizontal, 10).padding(.vertical, 4)
                     .frame(minWidth: 96)
@@ -563,7 +569,7 @@ struct ShortcutRecorder: View {
             }
             .buttonStyle(.plain)
             if !manager.isDefault && !manager.isRecording {
-                Button("Reset") { manager.reset() }.controlSize(.small)
+                Button(manager.defaultShortcut == nil ? "Clear" : "Reset") { manager.reset() }.controlSize(.small)
             }
         }
         .onDisappear { stop() }

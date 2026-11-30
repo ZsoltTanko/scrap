@@ -24,6 +24,12 @@ final class EditorModel: ObservableObject {
     @Published var showSayHi: Bool
     /// The pad whose tab title is being edited, if one is.
     @Published var renamingTab: Int?
+    /// Set when the "open on top" hotkey opens the editor window: it stays above other windows until it is next hidden,
+    /// whatever "Keep above other windows" says (that setting is left as it is).
+    @Published var onTopUntilHidden = false
+
+    /// The editor window, and the settings window beside it, stay above other windows.
+    var keepsOnTop: Bool { onTopUntilHidden || UserDefaults.standard.bool(forKey: "windowFloating") }
 
     private var store: PadStore
     private var lastSaved = ""

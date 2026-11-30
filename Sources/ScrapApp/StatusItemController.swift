@@ -6,6 +6,8 @@ extension Notification.Name {
     static let focusEditor = Notification.Name("scrap.focusEditor")
     static let closePopover = Notification.Name("scrap.closePopover")
     static let toggleSettings = Notification.Name("scrap.toggleSettings")
+    /// The pin in the window's top bar was clicked.
+    static let togglePin = Notification.Name("scrap.togglePin")
     static let editorCommand = Notification.Name("scrap.editorCommand")
     /// The popover's top bar was dragged: turn the popover into a window under the pointer. `object` is the drag event.
     static let detachDrag = Notification.Name("scrap.detachDrag")
@@ -96,13 +98,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         center.addObserver(forName: .toggleSettings, object: nil, queue: .main) { [weak self] _ in
             MainActor.assumeIsolated { self?.toggleSettings() }
         }
+        center.addObserver(forName: .togglePin, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.togglePin() }
+        }
 
         applyPolicy(initial: true)
         installKeyMonitor()
 
-        let hotKeys = HotKeyManager.shared
-        hotKeys.action = { [weak self] in self?.toggle(fromHotkey: true) }
-        hotKeys.start()
+        HotKeyManager.showHide.action = { [weak self] in self?.toggle(fromHotkey: true) }
+        HotKeyManager.onTop.action = { [weak self] in self?.toggleOnTop() }
+        HotKeyManager.showHide.start()
+        HotKeyManager.onTop.start()
 
         // With no menu bar icon there is nothing to click, so start with the window open.
         if !policy.showsStatusItem { windowController.show() }
@@ -271,6 +277,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    /// The "open on top" hotkey: like the show/hide one, but the window it opens stays above other windows until it is
+    /// next hidden, without touching "Keep above other windows". On a window that is in front but not on top, it only
+    /// puts it on top. A popover closes when you click away, so with one this is the same as the show/hide hotkey.
+    private func toggleOnTop() {
+        guard policy.usesWindow else { return toggle(fromHotkey: true) }
+        let model = EditorModel.shared
+        let inFrontButNotOnTop = windowController.isVisible && NSApp.isActive && !model.keepsOnTop
+        model.onTopUntilHidden = true
+        applyLayout()
+        if !inFrontButNotOnTop { toggle(fromHotkey: true) }
+    }
+
+    /// The pin in the window's top bar. Unpinning also ends "on top until hidden"; pinning turns the setting on.
+    private func togglePin() {
+        let model = EditorModel.shared
+        if model.keepsOnTop {
+            model.onTopUntilHidden = false
+            UserDefaults.standard.set(false, forKey: "windowFloating")
+        } else {
+            UserDefaults.standard.set(true, forKey: "windowFloating")
+        }
+        applyLayout()
+    }
+
     private func show() {
         if policy.usesWindow || statusItem?.button == nil { windowController.show() } else { showPopover() }
     }
@@ -345,7 +375,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private func installKeyMonitor() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated {
-                guard event.keyCode == 53, !HotKeyManager.shared.isRecording, let self else { return event }
+                guard event.keyCode == 53, !HotKeyManager.anyRecording, let self else { return event }
                 let model = EditorModel.shared
                 // Esc belongs to an overlay that is open, or to the tab title being edited (it cancels the rename).
                 if model.showSearch || model.showClear || model.showSayHi || model.renamingTab != nil { return event }

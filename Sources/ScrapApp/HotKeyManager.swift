@@ -1,35 +1,53 @@
 import AppKit
 import Foundation
 
-/// Owns the global show/hide hotkey and its saved setting.
+/// Owns one global hotkey and its saved setting.
 @MainActor
 final class HotKeyManager: ObservableObject {
-    static let shared = HotKeyManager()
+    struct Shortcut: Equatable {
+        let code: Int
+        let mods: Int
+        let label: String
+    }
 
-    static let defaultCode = 49 // Space
-    static let defaultMods = 0x1000 | 0x0800 // Control + Option (Carbon masks)
-    static let defaultLabel = "⌃⌥Space"
+    /// Shows or hides the editor.
+    static let showHide = HotKeyManager(id: 1, key: "hotkey", defaultShortcut: Shortcut(code: 49, mods: 0x1000 | 0x0800, label: "⌃⌥Space")) // Space, Control + Option (Carbon masks)
+    /// Opens the editor window kept above other windows until it is next hidden. Has no shortcut until one is recorded.
+    static let onTop = HotKeyManager(id: 2, key: "onTopHotkey", defaultShortcut: nil)
 
-    @Published private(set) var label: String
+    /// True while either recorder is capturing keys, so Esc cancels recording instead of closing the popover.
+    static var anyRecording: Bool { showHide.isRecording || onTop.isRecording }
+
+    /// The shortcut as shown in Settings; nil when there is none.
+    @Published private(set) var label: String?
     @Published private(set) var error: String?
-    /// True while the recorder is capturing keys, so Esc cancels recording instead of closing the popover.
+    /// True while the recorder is capturing keys.
     @Published var isRecording = false
 
     var action: (() -> Void)?
+    /// What Reset goes back to; nil for a hotkey that is off until one is recorded.
+    let defaultShortcut: Shortcut?
+    private let id: UInt32
+    private let codeKey: String, modsKey: String, labelKey: String
     private var hotKey: HotKey?
     private let defaults = UserDefaults.standard
 
-    private var code: Int { defaults.object(forKey: "hotkeyCode") as? Int ?? Self.defaultCode }
-    private var mods: Int { defaults.object(forKey: "hotkeyMods") as? Int ?? Self.defaultMods }
+    private var code: Int? { defaults.object(forKey: codeKey) as? Int ?? defaultShortcut?.code }
+    private var mods: Int? { defaults.object(forKey: modsKey) as? Int ?? defaultShortcut?.mods }
 
-    private init() {
-        label = UserDefaults.standard.string(forKey: "hotkeyLabel") ?? Self.defaultLabel
+    /// `key` prefixes the saved settings: `<key>Code`, `<key>Mods` and `<key>Label`.
+    private init(id: UInt32, key: String, defaultShortcut: Shortcut?) {
+        self.id = id
+        self.defaultShortcut = defaultShortcut
+        (codeKey, modsKey, labelKey) = (key + "Code", key + "Mods", key + "Label")
+        label = UserDefaults.standard.string(forKey: labelKey) ?? defaultShortcut?.label
     }
 
-    var isDefault: Bool { code == Self.defaultCode && mods == Self.defaultMods }
+    var isDefault: Bool { code == defaultShortcut?.code && mods == defaultShortcut?.mods }
 
-    /// Registers the saved shortcut (call once at launch).
+    /// Registers the saved shortcut, if there is one (call once at launch).
     func start() {
+        guard let code, let mods, let label else { return }
         if !register(code: code, mods: mods) {
             error = "\(label) is already used by another app. Pick a different shortcut."
         }
@@ -41,24 +59,36 @@ final class HotKeyManager: ObservableObject {
         let (oldCode, oldMods) = (code, mods)
         hotKey = nil // unregister first so the same combination can be re-registered
         if register(code: newCode, mods: newMods) {
-            defaults.set(newCode, forKey: "hotkeyCode")
-            defaults.set(newMods, forKey: "hotkeyMods")
-            defaults.set(newLabel, forKey: "hotkeyLabel")
+            defaults.set(newCode, forKey: codeKey)
+            defaults.set(newMods, forKey: modsKey)
+            defaults.set(newLabel, forKey: labelKey)
             label = newLabel
             error = nil
             return true
         }
-        _ = register(code: oldCode, mods: oldMods)
-        error = "\(newLabel) is already used by another app. Kept \(label)."
+        if let oldCode, let oldMods, let label {
+            _ = register(code: oldCode, mods: oldMods)
+            error = "\(newLabel) is already used by another app. Kept \(label)."
+        } else {
+            error = "\(newLabel) is already used by another app. Pick a different shortcut."
+        }
         return false
     }
 
+    /// Goes back to the default shortcut, or to none for a hotkey without one.
     func reset() {
-        set(code: Self.defaultCode, mods: Self.defaultMods, label: Self.defaultLabel)
+        if let defaultShortcut {
+            set(code: defaultShortcut.code, mods: defaultShortcut.mods, label: defaultShortcut.label)
+            return
+        }
+        hotKey = nil
+        for key in [codeKey, modsKey, labelKey] { defaults.removeObject(forKey: key) }
+        label = nil
+        error = nil
     }
 
     private func register(code: Int, mods: Int) -> Bool {
-        hotKey = HotKey(keyCode: code, modifiers: mods) { [weak self] in
+        hotKey = HotKey(id: id, keyCode: code, modifiers: mods) { [weak self] in
             MainActor.assumeIsolated { self?.action?() }
         }
         return hotKey != nil
