@@ -33,6 +33,8 @@ Do not run `sudo make`: it leaves root-owned files in `build/` that break the ne
 - [ ] With a Dock icon the real menu bar shows scrap's menus (Edit, Format, View) and ⌘Q quits; clicking the Dock icon shows the editor
 - [ ] "Keep the window above other windows" floats it; switching between popover and window while open keeps the text and caret
 - [ ] Settings > General > "Hotkey opens at the pointer" (window mode): the hotkey puts the window's top bar under the mouse, on the screen the mouse is on, kept clear of the menu bar and Dock; with it off the window comes back where it was; it has no effect on the popover
+- [ ] Settings > General > "Open on top" (window mode, with "Keep above other windows" off): it starts as "Not set"; once recorded, it opens the window above other windows and the pin shows filled, while the setting stays unchecked; clicking another app leaves the window on top; pressing it again hides the window, and the next open with the show/hide hotkey is a normal window again; on a window that is in front but not on top, it only puts it on top; clicking the filled pin unpins it; Clear removes the shortcut; with the popover it acts like the show/hide hotkey
+- [ ] Both hotkeys set: each one does its own thing (neither runs the other's action)
 - [ ] The gear opens settings attached to the window, and clicking in the editor closes only settings
 
 ## Editor

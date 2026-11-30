@@ -58,6 +58,7 @@ Building from source needs only the Xcode Command Line Tools (`xcode-select --in
 | | |
 |---|---|
 | Show or hide | `⌃⌥Space` (changeable in Settings) |
+| Open on top (window) | none until you set one in Settings |
 | Search all pads · this pad · pad 1–9 | `⌘K` · `⌘F` · `⌘1` – `⌘9` |
 | Previous · next pad | `⌘[` · `⌘]` (or `⌃⇧Tab` · `⌃Tab`) |
 | Clear pad | `⇧⌘⌫` |
@@ -75,7 +76,8 @@ A few things worth knowing:
 - A tab's title is the `# Title` line at the top of its pad's file. Double-click a tab (or right-click it) to rename it, which rewrites that line; editing the line renames the tab, and a pad without one shows its number. Files keep their `1.md` … `N.md` names.
 - URLs and `[text](url)` links are underlined; ⌘-click opens them.
 - Drag the popover by its top bar to turn it into a window; the pin then keeps the window above others, and the × brings back the dropdown.
-- Settings covers the shortcut, pad count and folder, theme, fonts, window size (in columns × rows), what shows in the menu bar and Dock, and launch at login.
+- A second shortcut, "Open on top" in Settings (not set until you record one), opens the window above other windows until you next hide it, without changing "Keep above other windows".
+- Settings covers the shortcuts, pad count and folder, theme, fonts, window size (in columns × rows), what shows in the menu bar and Dock, and launch at login.
 
 ## Configuration
 

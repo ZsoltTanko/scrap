@@ -47,6 +47,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     func hide() {
         model.flush()
+        model.onTopUntilHidden = false
         window?.orderOut(nil)
         onHide?()
     }
@@ -132,7 +133,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     private func applySettings(to window: NSWindow) {
         syncSize()
-        window.level = UserDefaults.standard.bool(forKey: "windowFloating") ? .floating : .normal
+        window.level = model.keepsOnTop ? .floating : .normal
         let vibrant = UserDefaults.standard.bool(forKey: "vibrant")
         window.isOpaque = !vibrant
         window.backgroundColor = vibrant ? .clear : .windowBackgroundColor

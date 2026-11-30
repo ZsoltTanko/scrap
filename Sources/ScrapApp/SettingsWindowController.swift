@@ -26,7 +26,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
     /// Follows the editor window's always-on-top and light/dark settings.
     func applySettings() {
         guard let window else { return }
-        window.level = UserDefaults.standard.bool(forKey: "windowFloating") ? .floating : .normal
+        window.level = model.keepsOnTop ? .floating : .normal
         window.appearance = switch UserDefaults.standard.string(forKey: "appearance") {
         case "dark": NSAppearance(named: .darkAqua)
         case "light": NSAppearance(named: .aqua)

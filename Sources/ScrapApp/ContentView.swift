@@ -161,10 +161,12 @@ struct TopBar: View {
             .help("Search all pads (⌘K)")
             if windowed {
                 // Keeps the window above other windows. (Dragging the popover's top bar is what turns it into a window.)
-                Button { windowFloating.toggle() } label: {
-                    Image(systemName: windowFloating ? "pin.fill" : "pin")
+                // Filled while the window is on top, whether from the setting or from the "open on top" hotkey.
+                let pinned = windowFloating || model.onTopUntilHidden
+                Button { NotificationCenter.default.post(name: .togglePin, object: nil) } label: {
+                    Image(systemName: pinned ? "pin.fill" : "pin")
                 }
-                .help(windowFloating ? "Stop keeping this window above others" : "Keep this window above other windows")
+                .help(pinned ? "Stop keeping this window above others" : "Keep this window above other windows")
             }
             Button { NotificationCenter.default.post(name: .toggleSettings, object: nil) } label: {
                 Image(systemName: "gearshape")

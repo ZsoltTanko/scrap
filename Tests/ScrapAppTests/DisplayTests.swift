@@ -121,6 +121,28 @@ final class EditorWindowControllerTests: XCTestCase {
         controller.hide()
     }
 
+    /// The "open on top" hotkey's window floats until it is hidden, and its settings window with it; the setting stays off.
+    func testOnTopUntilHiddenLastsOneOpeningAndLeavesTheSettingAlone() throws {
+        let model = EditorModel()
+        let controller = EditorWindowController(model: model)
+        let settings = SettingsWindowController(model: model)
+        model.onTopUntilHidden = true
+        controller.show()
+        let window = try XCTUnwrap(controller.window)
+        XCTAssertEqual(window.level, .floating)
+        settings.show(beside: window)
+        XCTAssertEqual(settings.window?.level, .floating, "settings beside it stays on top too")
+        XCTAssertNil(UserDefaults.standard.object(forKey: "windowFloating"), "the setting isn't touched")
+        controller.applySettings()
+        XCTAssertEqual(window.level, .floating, "re-reading the settings keeps it on top")
+        controller.hide()
+        XCTAssertFalse(model.onTopUntilHidden, "hiding ends it")
+        controller.show()
+        XCTAssertEqual(window.level, .normal, "the next opening follows the setting again")
+        controller.hide()
+        settings.hide()
+    }
+
     func testHidingSavesWhatWasTyped() throws {
         let model = EditorModel()
         let controller = EditorWindowController(model: model)
