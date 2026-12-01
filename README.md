@@ -16,7 +16,7 @@ A free, open-source scratchpad that lives in your Mac's menu bar. A fixed set of
     brew tap Anubhavdxt/scrap https://github.com/Anubhavdxt/scrap && brew install scrap && scrap link
 
 - **Plain files:** pads are `1.md` … `N.md` in a folder you choose, iCloud Drive by default. No account, no lock-in, nothing to export
-- **Tabs and search:** a tab for each pad, titled by the `# heading` on its first line (double-click a tab to rename it); switch with `⌘1`–`⌘9`; search every pad with `⌘K`, or only the open one with `⌘F` (a typo still finds the word)
+- **Tabs and search:** a tab for each pad, titled by the `# heading` on its first line (double-click a tab to rename it); switch with `⌘1`–`⌘9` or `⌃1`–`⌃9`; search every pad with `⌘K`, or only the open one with `⌘F` (a typo still finds the word)
 - **Live Markdown:** styled as you type, and the `#`, `**` and backticks hide away from the line you're editing. 10 themes in dark and light (Squint, the default, has the plain macOS window colours), per-language colours in code blocks, and colour codes like `#0352BF` shown as chips
 - **Raw view:** `⌥⌘R`, or the eye at the top right, shows the same colours with every mark visible
 - **Light:** a native Swift app with no web view and no Electron, roughly 25–60 MB of memory and no CPU when idle
@@ -59,11 +59,11 @@ Building from source needs only the Xcode Command Line Tools (`xcode-select --in
 |---|---|
 | Show or hide | `⌃⌥Space` (changeable in Settings) |
 | Open on top (window) | none until you set one in Settings |
-| Search all pads · this pad · pad 1–9 | `⌘K` · `⌘F` · `⌘1` – `⌘9` |
+| Search all pads · this pad · pad 1–9 | `⌘K` · `⌘F` · `⌘1` – `⌘9` (or `⌃1` – `⌃9`) |
 | Previous · next pad | `⌘[` · `⌘]` (or `⌃⇧Tab` · `⌃Tab`) |
 | Clear pad | `⇧⌘⌫` |
 | Bold · italic · strikethrough · code | `⌘B` · `⌘I` · `⇧⌘X` · `⌘E` |
-| Divider · make task · check | `⌃-` · `⌃8` · `⌘↩` |
+| Divider · make a task, then check it | `⌃-` · `⌘↩` |
 | Raw or rendered | `⌥⌘R` |
 | Rename a tab | double-click it |
 | Font size | `⌘+` · `⌘−` · `⌘0` |

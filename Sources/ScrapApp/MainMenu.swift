@@ -37,7 +37,7 @@ enum MainMenu {
         item(format, "Strikethrough", #selector(Actions.strikethrough), "x", target: Actions.shared).keyEquivalentModifierMask = [.command, .shift]
         item(format, "Code", #selector(Actions.code), "e", target: Actions.shared)
         format.addItem(.separator())
-        item(format, "Toggle Task", #selector(Actions.task), "8", target: Actions.shared).keyEquivalentModifierMask = [.control]
+        item(format, "Toggle Task", #selector(Actions.task), "", target: Actions.shared)
         item(format, "Check or Uncheck Task", #selector(Actions.checkbox), "\r", target: Actions.shared)
         item(format, "Insert Divider", #selector(Actions.divider), "-", target: Actions.shared).keyEquivalentModifierMask = [.control]
 
