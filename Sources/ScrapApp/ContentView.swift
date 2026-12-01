@@ -84,8 +84,9 @@ struct ContentView: View {
             Button("Next Pad (Tab)") { model.step(1) }.keyboardShortcut(.tab, modifiers: .control)
             Button("Previous Pad (Tab)") { model.step(-1) }.keyboardShortcut(.tab, modifiers: [.control, .shift])
             ForEach(1...min(model.padCount, 9), id: \.self) { n in
-                Button("Pad \(n)") { model.open(number: n) }
-                    .keyboardShortcut(KeyEquivalent(Character("\(n)")), modifiers: .command)
+                let key = KeyEquivalent(Character("\(n)"))
+                Button("Pad \(n)") { model.open(number: n) }.keyboardShortcut(key, modifiers: .command)
+                Button("Pad \(n) (Control)") { model.open(number: n) }.keyboardShortcut(key, modifiers: .control)
             }
             Button("Increase Font Size") { MainMenu.Actions.shared.biggerFont() }.keyboardShortcut("=")
             Button("Clear Pad") { model.showClear = true }.keyboardShortcut(.delete, modifiers: [.command, .shift])

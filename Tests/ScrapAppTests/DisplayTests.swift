@@ -152,6 +152,32 @@ final class EditorWindowControllerTests: XCTestCase {
         let saved = try String(contentsOf: home.appendingPathComponent("pads/1.md"), encoding: .utf8)
         XCTAssertEqual(saved, "typed in the window")
     }
+
+    /// ⌘1–⌘9 and ⌃1–⌃9 open that pad.
+    func testCommandOrControlWithADigitOpensThatPad() throws {
+        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 9), home: home)
+        let model = EditorModel()
+        let controller = EditorWindowController(model: model)
+        controller.show()
+        let window = try XCTUnwrap(controller.window)
+        let keyCodes: [Int: UInt16] = [2: 19, 3: 20, 8: 28, 9: 25]
+        func press(_ digit: Int, _ modifiers: NSEvent.ModifierFlags) throws {
+            let event = try XCTUnwrap(NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: modifiers, timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: "\(digit)", charactersIgnoringModifiers: "\(digit)", isARepeat: false,
+                keyCode: try XCTUnwrap(keyCodes[digit])))
+            _ = window.performKeyEquivalent(with: event)
+        }
+        try press(3, .command)
+        XCTAssertEqual(model.pad.number, 3)
+        try press(2, .control)
+        XCTAssertEqual(model.pad.number, 2)
+        try press(9, .control)
+        XCTAssertEqual(model.pad.number, 9)
+        try press(8, .control)
+        XCTAssertEqual(model.pad.number, 8)
+        controller.hide()
+    }
 }
 
 /// The detached window, built by the real controller, as a picture (opt-in, like the other snapshots).
