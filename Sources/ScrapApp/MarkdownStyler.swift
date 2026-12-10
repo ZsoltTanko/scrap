@@ -8,6 +8,8 @@ extension NSAttributedString.Key {
     static let scrapBlockLabel = NSAttributedString.Key("scrap.blockLabel")
     /// A paragraph of a block quote: the layout manager draws a bar beside a run of these.
     static let scrapQuote = NSAttributedString.Key("scrap.quote")
+    /// A divider's (hidden) marks: the layout manager draws a line across the text in their place.
+    static let scrapRule = NSAttributedString.Key("scrap.rule")
 }
 
 enum MarkerMode: String {
@@ -63,6 +65,7 @@ enum MarkdownStyler {
 
     private static func apply(_ span: Span, to storage: NSTextStorage, ns: NSString, reveal: NSRange, style: MarkdownStyle) {
         let base = style.base
+        if span.rule { return applyRule(span, to: storage, ns: ns, reveal: reveal, style: style) }
         if span.syntax {
             // In raw mode the marks keep the colour of the element they belong to (bold's `**` is bold-coloured).
             if style.raw && !span.block { return }
@@ -147,10 +150,31 @@ enum MarkdownStyler {
         }
     }
 
+    /// Whether the caret (or selection) is in `paragraph`, so its marks show.
+    private static func isRevealed(_ paragraph: NSRange, by reveal: NSRange) -> Bool {
+        NSIntersectionRange(paragraph, reveal).length > 0 || (reveal.length == 0 && NSLocationInRange(reveal.location, paragraph))
+    }
+
+    /// A divider (`---`): a line drawn across the text in place of its marks, which show again while the caret is on
+    /// it. Where marks are always shown (dimmed or not, and in raw mode) the marks stay and no line is drawn.
+    private static func applyRule(_ span: Span, to storage: NSTextStorage, ns: NSString, reveal: NSRange, style: MarkdownStyle) {
+        if style.raw {
+            storage.addAttribute(.foregroundColor, value: NSColor(hex: style.theme.color(.comment)), range: span.range)
+            return
+        }
+        let revealed = isRevealed(paragraph(span.range, ns), by: reveal)
+        if style.markers == .hide && !revealed {
+            storage.addAttributes([.foregroundColor: NSColor.clear, .scrapRule: 1], range: span.range)
+        } else {
+            let alpha: CGFloat = style.markers == .show ? 0.6 : (revealed ? 0.5 : 0.35)
+            storage.addAttribute(.foregroundColor, value: style.base.withAlphaComponent(alpha), range: span.range)
+        }
+    }
+
     /// Markdown punctuation: dimmed, or collapsed to nothing unless the caret is on its line.
     private static func applySyntax(_ span: Span, to storage: NSTextStorage, ns: NSString, reveal: NSRange, style: MarkdownStyle) {
         let paragraphRange = paragraph(span.range, ns)
-        let revealed = NSIntersectionRange(paragraphRange, reveal).length > 0 || (reveal.length == 0 && NSLocationInRange(reveal.location, paragraphRange))
+        let revealed = isRevealed(paragraphRange, by: reveal)
         let hidden = style.markers == .hide && !revealed && !span.block
         if span.block {
             if !style.raw && style.markers == .hide && !revealed {

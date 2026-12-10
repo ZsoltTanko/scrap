@@ -35,6 +35,7 @@ struct ContentView: View {
     @AppStorage("markers") private var markers = "hide"
     @AppStorage("vibrant") private var vibrant = false
     @AppStorage("customBullets") private var customBullets = ""
+    @AppStorage("narrowColumn") private var narrowColumn = false
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scrapWindowed) private var windowed
 
@@ -50,7 +51,7 @@ struct ContentView: View {
             EditorView(text: $model.text, theme: theme, fontSize: fontSize, fontFamily: fontFamily, wrap: wrapLines,
                        colorHighlights: colorHighlights, colorChips: colorChips, markers: markers, rendered: rendered,
                        selection: $model.selection, customBullets: customBullets,
-                       vibrant: vibrant, blur: overlayOpen ? Self.overlayBlur : 0)
+                       vibrant: vibrant, blur: overlayOpen ? Self.overlayBlur : 0, narrowColumn: narrowColumn)
                 .overlay(alignment: .bottom) { NoticeBanner(error: model.error, notice: model.notice) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -145,6 +146,7 @@ struct TopBar: View {
     @AppStorage("iconMode") private var iconMode = IconMode.menuBar
     @AppStorage("windowFloating") private var windowFloating = false
     @AppStorage("rendered") private var rendered = true
+    @AppStorage("narrowColumn") private var narrowColumn = false
 
     private var canAttach: Bool { iconMode != .dock }
 
@@ -174,6 +176,10 @@ struct TopBar: View {
             }
             .background(GearAnchor())
             .help("Settings (⌘,)")
+            Button { narrowColumn.toggle() } label: {
+                Image(systemName: narrowColumn ? "arrow.right.and.line.vertical.and.arrow.left" : "arrow.left.and.right")
+            }
+            .help(narrowColumn ? "Let the text fill the width" : "Keep the text to a column in the middle")
             Button { rendered.toggle() } label: { Image(systemName: rendered ? "eye" : "eye.slash") }
                 .help(rendered ? "Show raw markdown (⌥⌘R)" : "Show rendered text (⌥⌘R)")
         }
@@ -186,10 +192,22 @@ struct TopBar: View {
     }
 }
 
-/// Lets the empty parts of the top bar drag the window (the window has no title bar of its own to grab).
+/// Lets the empty parts of the top bar drag the window (the window has no title bar of its own to grab), and a
+/// double-click there makes the window fill the screen, apart from the menu bar and Dock (another restores it).
 struct WindowDragHandle: NSViewRepresentable {
     final class DragView: NSView {
-        override var mouseDownCanMoveWindow: Bool { true }
+        /// The drag is started below, not by macOS: macOS would also drag on the second click of a double-click, and once
+        /// the window had shrunk back from filling the screen it moved the window to keep that spot under the pointer.
+        override var mouseDownCanMoveWindow: Bool { false }
+
+        override func mouseDown(with event: NSEvent) {
+            guard let window else { return }
+            if event.clickCount == 2 {
+                if !window.styleMask.contains(.fullScreen) { window.zoom(nil) }
+            } else {
+                window.performDrag(with: event)
+            }
+        }
     }
     func makeNSView(context: Context) -> NSView { DragView() }
     func updateNSView(_ view: NSView, context: Context) {}

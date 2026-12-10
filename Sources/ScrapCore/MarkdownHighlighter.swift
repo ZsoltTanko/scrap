@@ -38,6 +38,8 @@ public struct Span: Equatable {
     public var chip: UInt32? = nil
     /// On the opening fence of a code block: the language written after the backticks (`swift` in "```swift").
     public var blockLabel: String? = nil
+    /// On a divider line (`---`, `***` or `___`): the editor draws a line across the text in place of the marks.
+    public var rule = false
 }
 
 /// Line-based Markdown highlighter; fenced code is lexed per language (see `CodeLanguage`). Pure: returns spans only.
@@ -125,7 +127,7 @@ public enum MarkdownHighlighter {
             return
         }
         if rule.firstMatch(in: line, range: whole) != nil {
-            spans.append(Span(range: shift(whole), token: .comment))
+            spans.append(Span(range: shift(whole), token: .comment, syntax: true, rule: true))
             return
         }
         if let q = quote.firstMatch(in: line, range: whole) {

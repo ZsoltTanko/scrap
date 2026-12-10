@@ -55,6 +55,17 @@ final class ScrapLayoutManager: NSLayoutManager {
             accent.withAlphaComponent(0.6).setFill()
             NSBezierPath(roundedRect: NSRect(x: rect.minX + 3, y: rect.minY + 1, width: 3, height: rect.height - 2), xRadius: 1.5, yRadius: 1.5).fill()
         }
+        // Dividers: a thin line across the text, through the middle of the (hidden) `---`.
+        storage.enumerateAttribute(.scrapRule, in: characters, options: []) { value, range, _ in
+            guard value != nil else { return }
+            let padding = textContainers.first?.lineFragmentPadding ?? 0
+            let color = textColor.withAlphaComponent(0.2)
+            enumerateLineFragments(forGlyphRange: glyphRange(forCharacterRange: range, actualCharacterRange: nil)) { line, used, _, _, _ in
+                let y = (origin.y + used.midY).rounded(.down)
+                color.setFill()
+                NSRect(x: origin.x + line.minX + padding, y: y, width: line.width - 2 * padding, height: 1).fill()
+            }
+        }
     }
 
     /// The whole code block (its run of `.scrapBlock` paragraphs) that contains `location`.
@@ -134,6 +145,57 @@ final class ScrapTextView: NSTextView {
     var onToggleTask: ((Int) -> Void)?
     /// Called with the index of a smart bullet character that was clicked.
     var onToggleSmartBullet: ((Int) -> Void)?
+
+    // MARK: Text column
+
+    /// The margin between the text and each side of the view.
+    static let sideInset: CGFloat = 12
+
+    /// The widest the wrapped text runs, or nil to fill the view. In a wider view the text is a column in the middle,
+    /// with equal margins either side, like a Notion page. (Lines that don't wrap ignore it.)
+    var columnWidth: CGFloat? {
+        didSet { if columnWidth != oldValue { fitColumn(toWidth: frame.width) } }
+    }
+
+    override func setFrameSize(_ newSize: NSSize) {
+        let widthChanged = newSize.width != frame.width
+        super.setFrameSize(newSize)
+        if widthChanged { fitColumn(toWidth: newSize.width) }
+    }
+
+    /// Sets the side margins for a view `width` wide, and the text container's width to match.
+    func fitColumn(toWidth width: CGFloat) {
+        guard let container = textContainer, container.widthTracksTextView else {
+            if textContainerInset.width != Self.sideInset { textContainerInset.width = Self.sideInset }
+            return
+        }
+        var side = Self.sideInset
+        if let columnWidth { side = max(side, ((width - columnWidth) / 2).rounded(.down)) }
+        if textContainerInset.width != side { textContainerInset.width = side }
+        let inner = max(0, width - 2 * side)
+        if container.size.width != inner { container.size = NSSize(width: inner, height: container.size.height) }
+    }
+
+    // MARK: Scrolling past the end
+
+    /// Room below the last line, so it can be scrolled up to the top of the view (as in VS Code) instead of stopping at
+    /// the bottom edge.
+    var overscroll: CGFloat {
+        guard let visible = enclosingScrollView?.contentSize.height, let font = typingAttributes[.font] as? NSFont ?? self.font else { return 0 }
+        let line = layoutManager?.defaultLineHeight(for: font) ?? font.pointSize
+        return max(0, visible - line - 2 * textContainerInset.height)
+    }
+
+    /// The layout manager sizes the view to its text through here as the text grows and shrinks.
+    override func setConstrainedFrameSize(_ desiredSize: NSSize) {
+        super.setConstrainedFrameSize(NSSize(width: desiredSize.width, height: desiredSize.height + overscroll))
+    }
+
+    /// A taller or shorter view changes how much room goes below the last line.
+    override func resize(withOldSuperviewSize oldSize: NSSize) {
+        super.resize(withOldSuperviewSize: oldSize)
+        if superview?.frame.height != oldSize.height { sizeToFit() }
+    }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()

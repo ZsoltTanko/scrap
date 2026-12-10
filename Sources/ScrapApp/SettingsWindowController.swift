@@ -58,6 +58,7 @@ final class SettingsWindowController: NSObject, NSWindowDelegate {
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.moveToActiveSpace)
+        window.collectionBehavior.insert(.fullScreenAuxiliary)   // can open over the editor window in full screen
         let host = NSHostingController(rootView: SettingsView(model: model, height: SettingsView.size.height).environment(\.scrapWindowed, true))
         host.sizingOptions = []
         window.contentViewController = host
