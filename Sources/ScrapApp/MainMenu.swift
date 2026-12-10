@@ -48,6 +48,9 @@ enum MainMenu {
         item(view, "Actual Size", #selector(Actions.resetFont), "0", target: Actions.shared)
         view.addItem(.separator())
         item(view, "Wrap Lines", #selector(Actions.toggleWrap), "", target: Actions.shared)
+        view.addItem(.separator())
+        // Sent to the key window, which names it Enter or Exit Full Screen; the popover can't go full screen.
+        item(view, "Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f").keyEquivalentModifierMask = [.control, .command]
 
         NSApp.mainMenu = main
     }

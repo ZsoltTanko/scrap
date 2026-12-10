@@ -180,7 +180,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// Applies the saved window size and light/dark choice.
     private func applyLayout() {
-        let size = WindowSize.current()
+        let size = WindowSize.popover()
         if popover.contentSize != size { popover.contentSize = size }
         let appearance: NSAppearance? = switch UserDefaults.standard.string(forKey: "appearance") {
         case "dark": NSAppearance(named: .darkAqua)

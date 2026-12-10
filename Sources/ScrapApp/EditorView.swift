@@ -34,6 +34,12 @@ struct EditorView: NSViewRepresentable {
     var vibrant = false
     /// Gaussian blur radius for the whole editor (a touch of it sits behind the search panel). SwiftUI's `.blur` does not reach this AppKit view.
     var blur: CGFloat = 0
+    /// Keeps wrapped text to a column in the middle of a wide view, like a Notion page.
+    var narrowColumn = false
+
+    /// The narrow column's width as a multiple of the font size: the proportions of a Notion page (708 points of text
+    /// at 16 point type).
+    static let narrowColumnWidth: CGFloat = 44
 
     private static let maxHighlightLength = 300_000
 
@@ -76,7 +82,7 @@ struct EditorView: NSViewRepresentable {
         tv.isAutomaticDashSubstitutionEnabled = false
         tv.isAutomaticTextReplacementEnabled = false
         tv.isAutomaticSpellingCorrectionEnabled = false
-        tv.textContainerInset = NSSize(width: 12, height: 12)
+        tv.textContainerInset = NSSize(width: ScrapTextView.sideInset, height: 12)
         tv.string = text
         context.coordinator.apply(theme, to: tv, force: true)
         context.coordinator.focusObserver = NotificationCenter.default.addObserver(forName: .focusEditor, object: nil, queue: .main) { [weak tv] _ in
@@ -235,9 +241,10 @@ struct EditorView: NSViewRepresentable {
         }
 
         func apply(_ theme: Theme, to tv: NSTextView, force: Bool) {
-            let key = "\(theme.id)|\(parent.fontSize)|\(parent.fontFamily)|\(parent.wrap)|\(parent.colorHighlights)|\(parent.colorChips)|\(parent.markers)|\(parent.rendered)|\(parent.selectionColor?.description ?? "")|\(parent.customBullets)|\(parent.vibrant)"
+            let key = "\(theme.id)|\(parent.fontSize)|\(parent.fontFamily)|\(parent.wrap)|\(parent.colorHighlights)|\(parent.colorChips)|\(parent.markers)|\(parent.rendered)|\(parent.selectionColor?.description ?? "")|\(parent.customBullets)|\(parent.vibrant)|\(parent.narrowColumn)"
             guard force || appliedTheme != key else { return }
             appliedTheme = key
+            (tv as? ScrapTextView)?.columnWidth = parent.narrowColumn ? EditorFont.clamp(parent.fontSize) * EditorView.narrowColumnWidth : nil
             setWrap(parent.wrap, in: tv)
             tv.drawsBackground = true
             tv.backgroundColor = Vibrancy.background(NSColor(hex: theme.background), vibrant: parent.vibrant)
@@ -262,6 +269,7 @@ struct EditorView: NSViewRepresentable {
             } else {
                 container.containerSize = NSSize(width: CGFloat.greatestFiniteMagnitude, height: CGFloat.greatestFiniteMagnitude)
             }
+            (tv as? ScrapTextView)?.fitColumn(toWidth: tv.frame.width)
             tv.needsLayout = true
         }
 

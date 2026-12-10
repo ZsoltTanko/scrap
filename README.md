@@ -17,8 +17,9 @@ A free, open-source scratchpad that lives in your Mac's menu bar. A fixed set of
 
 - **Plain files:** pads are `1.md` … `N.md` in a folder you choose, iCloud Drive by default. No account, no lock-in, nothing to export
 - **Tabs and search:** a tab for each pad, titled by the `# heading` on its first line (double-click a tab to rename it); switch with `⌘1`–`⌘9` or `⌃1`–`⌃9`; search every pad with `⌘K`, or only the open one with `⌘F` (a typo still finds the word)
-- **Live Markdown:** styled as you type, and the `#`, `**` and backticks hide away from the line you're editing. 10 themes in dark and light (Squint, the default, has the plain macOS window colours), per-language colours in code blocks, and colour codes like `#0352BF` shown as chips
+- **Live Markdown:** styled as you type, and the `#`, `**` and backticks hide away from the line you're editing (a `---` divider becomes a line). 10 themes in dark and light (Squint, the default, has the plain macOS window colours), per-language colours in code blocks, and colour codes like `#0352BF` shown as chips
 - **Raw view:** `⌥⌘R`, or the eye at the top right, shows the same colours with every mark visible
+- **Narrow column:** the arrows beside the eye keep the text to a column in the middle of a wide window, like a Notion page
 - **Light:** a native Swift app with no web view and no Electron, roughly 25–60 MB of memory and no CPU when idle
 - **Bullets and tasks:** `- [ ]` tasks and smart bullets (○ ● □ ■ ▷ ▶ ☆ ★ and more, plus your own) flip between open and done when you click them
 - **Menu bar, Dock or both:** a popover, or a resizable window you can pin above other windows
@@ -67,6 +68,7 @@ Building from source needs only the Xcode Command Line Tools (`xcode-select --in
 | Raw or rendered | `⌥⌘R` |
 | Rename a tab | double-click it |
 | Font size | `⌘+` · `⌘−` · `⌘0` |
+| Full screen (window) | `⌃⌘F` |
 | Settings | `⌘,` |
 
 A few things worth knowing:
@@ -75,7 +77,8 @@ A few things worth knowing:
 - Click a smart bullet or a task circle to flip it; ⌘Return does it from the keyboard.
 - A tab's title is the `# Title` line at the top of its pad's file. Double-click a tab (or right-click it) to rename it, which rewrites that line; editing the line renames the tab, and a pad without one shows its number. Files keep their `1.md` … `N.md` names.
 - URLs and `[text](url)` links are underlined; ⌘-click opens them.
-- Drag the popover by its top bar to turn it into a window; the pin then keeps the window above others, and the × brings back the dropdown.
+- You can scroll past the end of a pad until its last line is at the top of the window, as in VS Code.
+- Drag the popover by its top bar to turn it into a window; the pin then keeps the window above others, and the × brings back the dropdown. Double-click the window's top bar to make it fill the screen (apart from the menu bar and Dock); double-click again to put it back.
 - A second shortcut, "Open on top" in Settings (not set until you record one), opens the window above other windows until you next hide it, without changing "Keep above other windows".
 - Settings covers the shortcuts, pad count and folder, theme, fonts, window size (in columns × rows), what shows in the menu bar and Dock, and launch at login.
 

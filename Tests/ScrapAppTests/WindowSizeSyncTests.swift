@@ -109,7 +109,7 @@ final class WindowSizeSyncTests: XCTestCase {
         let wanted = WindowSize.contentSize(cols: 100, rows: 30)
         // What the user drags to: close to 100 x 30, but not exactly on a cell boundary.
         let dragged = window.frameRect(forContentRect: NSRect(origin: .zero, size: CGSize(width: wanted.width + 4, height: wanted.height - 5))).size
-        let snappedFrame = controller.windowWillResize(window, to: dragged)
+        let snappedFrame = controller.snapped(window, frameSize: dragged)
         window.setFrame(NSRect(origin: window.frame.origin, size: snappedFrame), display: false)
         XCTAssertEqual(contentSize(window).width, wanted.width, accuracy: 0.5, "snapped to the cell grid")
 
@@ -119,6 +119,82 @@ final class WindowSizeSyncTests: XCTestCase {
         // The popover reads the same numbers, so both are the same size.
         XCTAssertEqual(WindowSize.current().width, contentSize(window).width, accuracy: 0.5)
         XCTAssertEqual(WindowSize.current().height, contentSize(window).height, accuracy: 0.5)
+    }
+
+    func testTheWindowCanBeMadeBiggerThanTheScreen() {
+        let (controller, window) = shownController()
+        defer { window.close() }
+        let screen = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
+        let huge = CGSize(width: screen.width * 1.5, height: screen.height * 1.5)
+        let proposed = window.frameRect(forContentRect: NSRect(origin: .zero, size: huge)).size
+        let allowed = window.contentRect(forFrameRect: NSRect(origin: .zero, size: controller.snapped(window, frameSize: proposed))).size
+        XCTAssertGreaterThan(allowed.width, screen.width, "dragging an edge isn't held to a share of the screen")
+        XCTAssertGreaterThan(allowed.height, screen.height)
+        XCTAssertGreaterThan(WindowSize.cells(forContentSize: huge).cols, 200, "nor to a number of columns")
+    }
+
+    func testTheSizeMacOSGivesTheWindowStaysWhenAnotherSettingChanges() {
+        let (controller, window) = shownController()
+        defer { window.close() }
+        // Filling the screen or tiling sets the frame directly, at a size that isn't a whole number of cells.
+        let filled = CGSize(width: WindowSize.current().width + 333, height: WindowSize.current().height + 111)
+        window.setFrame(NSRect(origin: window.frame.origin, size: window.frameRect(forContentRect: NSRect(origin: .zero, size: filled)).size), display: false)
+        UserDefaults.standard.set(true, forKey: "narrowColumn")
+        controller.applySettings()
+        UserDefaults.standard.removeObject(forKey: "narrowColumn")
+        XCTAssertEqual(contentSize(window).width, filled.width, accuracy: 0.5, "not snapped back to the Settings size")
+        XCTAssertEqual(contentSize(window).height, filled.height, accuracy: 0.5)
+
+        UserDefaults.standard.set(90, forKey: "windowCols")
+        controller.applySettings()
+        XCTAssertEqual(contentSize(window).width, WindowSize.current().width, accuracy: 1, "changing the size in Settings still moves it")
+    }
+
+    // MARK: Filling the screen
+
+    private func doubleClickTopBar(of window: NSWindow) throws {
+        func find(_ v: NSView) -> WindowDragHandle.DragView? { (v as? WindowDragHandle.DragView) ?? v.subviews.lazy.compactMap(find).first }
+        let handle = try XCTUnwrap(find(try XCTUnwrap(window.contentView)), "the top bar's drag area")
+        let event = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: handle.convert(NSPoint(x: 2, y: 2), to: nil), modifierFlags: [],
+                                                     timestamp: 0, windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 2, pressure: 1))
+        handle.mouseDown(with: event)
+        RunLoop.main.run(until: Date().addingTimeInterval(0.8))
+    }
+
+    func testDoubleClickingTheTopBarFillsTheScreenAndAgainRestoresIt() throws {
+        let (controller, window) = shownController()
+        defer { window.close() }
+        let before = window.frame
+        let available = try XCTUnwrap(window.screen?.visibleFrame)
+        try doubleClickTopBar(of: window)
+        XCTAssertEqual(window.frame, available, "all of the screen apart from the menu bar and Dock, not cut down to whole columns")
+        controller.applySettings()
+        XCTAssertEqual(window.frame, available, "and it stays that way when settings are applied")
+        try doubleClickTopBar(of: window)
+        XCTAssertEqual(window.frame, before, "a second double-click puts it back")
+    }
+
+    func testTheTopBarIsDraggedOnlyByItsOwnHandler() {
+        // If macOS also dragged it, the second click of a double-click would move the window once it had shrunk back.
+        XCTAssertFalse(WindowDragHandle.DragView().mouseDownCanMoveWindow)
+    }
+
+    func testOnlyDraggingAnEdgeSnapsToWholeColumnsAndRows() {
+        let (controller, window) = shownController()
+        defer { window.close() }
+        let odd = NSSize(width: 803, height: 517)
+        XCTAssertEqual(controller.windowWillResize(window, to: odd), odd, "zooming, tiling and full screen get the size they ask for")
+        XCTAssertNotEqual(controller.snapped(window, frameSize: odd), odd)
+    }
+
+    func testThePopoverIsCutDownToFitTheScreen() {
+        UserDefaults.standard.set(900, forKey: "windowCols")
+        UserDefaults.standard.set(400, forKey: "windowRows")
+        let screen = NSRect(x: 0, y: 0, width: 1440, height: 900)
+        let size = WindowSize.popover(screen: screen)
+        XCTAssertLessThanOrEqual(size.width, screen.width)
+        XCTAssertLessThanOrEqual(size.height, screen.height)
+        XCTAssertGreaterThan(WindowSize.current().width, screen.width, "the window's own size is not cut down")
     }
 
     func testApplyingSettingsAfterAManualResizeLeavesTheWindowAlone() {

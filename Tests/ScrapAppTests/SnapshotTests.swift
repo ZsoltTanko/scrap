@@ -369,6 +369,44 @@ final class PopoverSnapshotTests: XCTestCase {
     }
 }
 
+/// A wide window with the text kept to a narrow column, and a divider (opt-in, like the other snapshots).
+@MainActor
+final class NarrowColumnSnapshotTests: XCTestCase {
+    func testRenderNarrowColumn() throws {
+        guard let dir = ProcessInfo.processInfo.environment["SCRAP_SNAPSHOT_DIR"] else { throw XCTSkip("set SCRAP_SNAPSHOT_DIR to write snapshots") }
+        let home = FileManager.default.temporaryDirectory.appendingPathComponent("scrap-snap-\(UUID().uuidString)")
+        let pads = home.appendingPathComponent("pads")
+        try FileManager.default.createDirectory(at: pads, withIntermediateDirectories: true)
+        let old = getenv("HOME").map { String(cString: $0) }
+        setenv("HOME", home.path, 1)
+        let keys = ["sayHiDone", "narrowColumn", "appearance"]
+        defer {
+            if let old { setenv("HOME", old, 1) }
+            keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
+            try? FileManager.default.removeItem(at: home)
+        }
+        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
+        let paragraph = "The tangible example is a long paragraph of prose that wraps over several lines, so the width of the column decides how many words sit on each line and how far the eye travels from one edge to the other."
+        try "# Notes\n\n\(paragraph)\n\n---\n\n\(paragraph)\n\n- [ ] a task\n- a bullet\n".write(to: pads.appendingPathComponent("1.md"), atomically: true, encoding: .utf8)
+        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        UserDefaults.standard.set(true, forKey: "narrowColumn")
+        UserDefaults.standard.set("dark", forKey: "appearance")
+
+        let size = CGSize(width: 1400, height: 700)
+        let view = NSHostingView(rootView: ContentView(model: EditorModel()).frame(width: size.width, height: size.height))
+        let window = NSWindow(contentRect: NSRect(origin: .zero, size: size), styleMask: [.titled], backing: .buffered, defer: false)
+        window.appearance = NSAppearance(named: .darkAqua)
+        window.contentView = view
+        view.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.6))
+        view.layoutSubtreeIfNeeded()
+        let rep = try XCTUnwrap(view.bitmapImageRepForCachingDisplay(in: view.bounds))
+        view.cacheDisplay(in: view.bounds, to: rep)
+        try FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try XCTUnwrap(rep.representation(using: .png, properties: [:])).write(to: URL(fileURLWithPath: dir).appendingPathComponent("narrow-column.png"))
+    }
+}
+
 /// Proportional prose with monospaced code, and the raw (plain) view.
 @MainActor
 final class RenderedFontTests: XCTestCase {

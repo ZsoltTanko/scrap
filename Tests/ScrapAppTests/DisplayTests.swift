@@ -90,6 +90,23 @@ final class EditorWindowControllerTests: XCTestCase {
         XCTAssertEqual(window.contentMinSize.width, smallest.width, accuracy: 1, "it can shrink to the smallest size Settings allows, and no further")
     }
 
+    func testTheWindowCanGoFullScreenFromTheViewMenu() throws {
+        let controller = EditorWindowController(model: EditorModel())
+        controller.show()
+        let window = try XCTUnwrap(controller.window)
+        defer { window.close() }
+        XCTAssertTrue(window.collectionBehavior.contains(.fullScreenPrimary))
+        XCTAssertTrue(window.collectionBehavior.contains(.moveToActiveSpace), "still opens on the Space you're on")
+        XCTAssertFalse(controller.isFullScreen)
+
+        MainMenu.install()
+        let items = NSApp.mainMenu?.items.compactMap(\.submenu).first { $0.title == "View" }?.items ?? []
+        let fullScreen = try XCTUnwrap(items.first { $0.action == #selector(NSWindow.toggleFullScreen(_:)) })
+        XCTAssertEqual(fullScreen.keyEquivalent, "f")
+        XCTAssertEqual(fullScreen.keyEquivalentModifierMask, [.control, .command])
+        XCTAssertNil(fullScreen.target, "goes to the key window")
+    }
+
     func testClosingHidesTheWindowAndShowBringsItBack() throws {
         let controller = EditorWindowController(model: EditorModel())
         controller.show()

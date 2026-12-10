@@ -26,12 +26,14 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     var isVisible: Bool { window?.isVisible == true }
     var isKey: Bool { window?.isKeyWindow == true }
+    var isFullScreen: Bool { window?.styleMask.contains(.fullScreen) == true }
 
     /// Shows the window; with `pointer` (the global mouse location) it is moved so the pointer is in its top bar.
     func show(near pointer: NSPoint? = nil, screens: [PointerPlacement.Screen] = PointerPlacement.currentScreens) {
         let window = ensureWindow()
+        hidesAfterFullScreen = false
         applySettings(to: window)
-        if let pointer {
+        if let pointer, !isFullScreen {
             window.setFrame(PointerPlacement.frame(size: window.frame.size, pointer: pointer, screens: screens), display: false)
         }
         NSApp.activate(ignoringOtherApps: true)
@@ -45,10 +47,19 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
     /// Called when the window is hidden, so a settings window beside it goes too.
     var onHide: (() -> Void)?
 
+    /// Set while the window leaves full screen on its way to being hidden.
+    private var hidesAfterFullScreen = false
+
     func hide() {
         model.flush()
         model.onTopUntilHidden = false
-        window?.orderOut(nil)
+        if isFullScreen {
+            // Leave full screen first, then hide, so the full-screen Space goes with the window and it comes back as a normal one.
+            if !hidesAfterFullScreen { window?.toggleFullScreen(nil) }
+            hidesAfterFullScreen = true
+        } else {
+            window?.orderOut(nil)
+        }
         onHide?()
     }
 
@@ -59,11 +70,17 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     // MARK: Size
 
+    /// The Settings size the window was last put at.
+    private var settingsSize: CGSize?
+
     /// The window is as big as Settings says (columns by rows), like the popover. Changing the steppers or the font moves
-    /// it to the new size, with its top-left corner staying put.
+    /// it to the new size, with its top-left corner staying put. Only a change to that size moves it: a size macOS gave
+    /// the window (filling the screen, tiling) stays when some other setting changes.
     func syncSize() {
-        guard let window, !window.inLiveResize else { return }
+        guard let window, !window.inLiveResize, !isFullScreen else { return }
         let wanted = WindowSize.current()
+        guard wanted != settingsSize else { return }
+        settingsSize = wanted
         let current = window.contentRect(forFrameRect: window.frame).size
         guard abs(current.width - wanted.width) > 0.5 || abs(current.height - wanted.height) > 0.5 else { return }
         resize(window, toContentSize: wanted)
@@ -78,10 +95,24 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     // MARK: NSWindowDelegate
 
-    /// Dragging an edge steps by whole columns and rows.
+    /// Dragging an edge steps by whole columns and rows. Anything else that resizes the window (zooming to fill the
+    /// screen, tiling, full screen) gets the size it asks for, so the window fills the space exactly.
     func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        let content = sender.contentRect(forFrameRect: NSRect(origin: .zero, size: frameSize)).size
-        return sender.frameRect(forContentRect: NSRect(origin: .zero, size: WindowSize.snapped(content))).size
+        sender.inLiveResize ? snapped(sender, frameSize: frameSize) : frameSize
+    }
+
+    /// `frameSize` rounded to whole columns and rows.
+    func snapped(_ window: NSWindow, frameSize: NSSize) -> NSSize {
+        let content = window.contentRect(forFrameRect: NSRect(origin: .zero, size: frameSize)).size
+        return window.frameRect(forContentRect: NSRect(origin: .zero, size: WindowSize.snapped(content))).size
+    }
+
+    func windowDidExitFullScreen(_ notification: Notification) {
+        if hidesAfterFullScreen {
+            hidesAfterFullScreen = false
+            window?.orderOut(nil)
+        }
+        syncSize()   // a Settings size change made while in full screen
     }
 
     /// Letting go of an edge writes the new columns and rows to Settings, which the popover and the steppers read.
@@ -89,6 +120,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         guard let window = notification.object as? NSWindow else { return }
         let cells = WindowSize.cells(forContentSize: window.contentRect(forFrameRect: window.frame).size)
         WindowSize.store(cols: cells.cols, rows: cells.rows)
+        settingsSize = WindowSize.current()
     }
 
     func windowShouldClose(_ sender: NSWindow) -> Bool {
@@ -116,6 +148,7 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         window.isMovableByWindowBackground = true
         window.isReleasedWhenClosed = false
         window.collectionBehavior.insert(.moveToActiveSpace)
+        window.collectionBehavior.insert(.fullScreenPrimary)   // View > Enter Full Screen (⌃⌘F)
         let host = NSHostingController(rootView: ContentView(model: model).environment(\.scrapWindowed, true))
         host.sizingOptions = []
         window.contentViewController = host

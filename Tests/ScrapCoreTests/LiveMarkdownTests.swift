@@ -32,6 +32,17 @@ final class LiveMarkdownTests: XCTestCase {
         XCTAssertTrue(spans("a **b** c").contains { $0.bold }, "the usual form is unchanged")
     }
 
+    func testDividerLinesAreMarkedAsDividers() {
+        for source in ["---", "***", "___", "- - -", "  ------"] {
+            let rule = spans(source).first { $0.rule }
+            XCTAssertEqual(rule.map { text($0, source) }, source, source)
+            XCTAssertEqual(rule?.syntax, true, "its marks hide like other marks: \(source)")
+        }
+        XCTAssertNil(spans("--").first { $0.rule }, "two dashes are just text")
+        XCTAssertNil(spans("- item").first { $0.rule }, "a bullet is not a divider")
+        XCTAssertNil(spans("```\n---\n```").first { $0.rule }, "nor is a line of code")
+    }
+
     func testStrikethroughIsStruckAndDimmed() {
         let source = "x ~~gone~~ y"
         let struck = spans(source).first { $0.strike }
