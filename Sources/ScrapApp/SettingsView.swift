@@ -7,16 +7,15 @@ import SwiftUI
 struct SettingsView: View {
     static let size = CGSize(width: 440, height: 444)
 
-    /// Four tabs, like Tot's: what you will touch most, how it looks, how it edits, and a page about scrap.
+    /// Three tabs: what you will touch most, how it looks, and how it edits.
     private enum Tab: String, CaseIterable, Identifiable {
-        case general = "General", appearance = "Appearance", editor = "Editor", about = "About"
+        case general = "General", appearance = "Appearance", editor = "Editor"
         var id: String { rawValue }
         var icon: String {
             switch self {
             case .general: "slider.horizontal.3"
             case .appearance: "paintpalette"
             case .editor: "textformat"
-            case .about: "sparkles"
             }
         }
     }
@@ -39,7 +38,6 @@ struct SettingsView: View {
     @AppStorage("keepIndent") private var keepIndent = true
     @AppStorage("vibrant") private var vibrant = false
     @AppStorage("appIcon") private var appIcon = AppIcons.default
-    @AppStorage("allowURLAdd") private var allowURLAdd = true
     @AppStorage("escCloses") private var escCloses = true
     @AppStorage("iconMode") private var iconMode = IconMode.menuBar
     @AppStorage("windowFloating") private var windowFloating = false
@@ -55,7 +53,7 @@ struct SettingsView: View {
     /// In its own window (the editor is detached), the pane has a close button of its own instead of closing on a click away.
     @Environment(\.scrapWindowed) private var windowed
 
-    private var tab: Tab { Tab(rawValue: tabRaw) ?? .general }   // an old "Shortcuts" or "About" lands on General, where they went
+    private var tab: Tab { Tab(rawValue: tabRaw) ?? .general }   // a tab that no longer exists ("Shortcuts", "About") lands on General
 
     private var theme: Theme { resolveTheme(family: family, appearance: appearance, colorScheme: colorScheme) }
     private var bg: Color { Color(nsColor: NSColor(hex: theme.background)) }
@@ -73,7 +71,6 @@ struct SettingsView: View {
                     case .general: general
                     case .appearance: look
                     case .editor: editor
-                    case .about: about
                     }
                 }
                 .padding(20)
@@ -155,23 +152,12 @@ struct SettingsView: View {
         }
     }
 
-    /// Version on the left, who made it on the right: the same two things Tot's footer carries, a bit friendlier.
+    /// The version, on the left.
     private var footer: some View {
         HStack {
             Text("SCRAP \(Scrap.version)").font(.system(size: 10, weight: .medium)).tracking(0.8).foregroundStyle(dim)
                 .textSelection(.enabled)
             Spacer()
-            Button { open("https://github.com/Anubhavdxt") } label: {
-                HStack(spacing: 4) {
-                    Text("made by Anubhav")
-                    Image(systemName: "heart.fill").font(.system(size: 8)).foregroundStyle(PadColors.color(for: 1))
-                }
-                .font(.system(size: 10.5))
-                .foregroundStyle(dim)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .help("github.com/Anubhavdxt")
         }
         .padding(.horizontal, 16)
         .frame(height: 30)
@@ -388,7 +374,6 @@ struct SettingsView: View {
                 Toggle("Colour chips for #0352BF", isOn: $colorChips)
                 Toggle("Continue lists on Return", isOn: $autoList)
                 Toggle("Keep indentation on Return", isOn: $keepIndent)
-                Toggle("scrap:// links add text", isOn: $allowURLAdd).help("They can open a pad or add text, never read one. An addition is announced in the footer.")
             }
             keyHints.padding(.top, 2)
             Button { withAnimation(.easeOut(duration: 0.15)) { bulletsOpen.toggle() } } label: {
@@ -454,99 +439,6 @@ struct SettingsView: View {
             .font(.system(size: 12, design: .monospaced))
             .padding(.horizontal, 8).padding(.vertical, 3)
             .background(RoundedRectangle(cornerRadius: 5).fill(dim.opacity(0.2)))
-    }
-
-    // MARK: About
-
-    private var about: some View {
-        VStack(spacing: 12) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(LinearGradient(colors: [accent.opacity(0.32), accent.opacity(0.06)], startPoint: .topLeading, endPoint: .bottomTrailing))
-                RoundedRectangle(cornerRadius: 16).strokeBorder(accent.opacity(0.35), lineWidth: 1)
-                HStack(spacing: 16) {
-                    logo.frame(width: 76, height: 76)
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text("scrap").font(.system(size: 30, weight: .bold, design: .rounded))
-                        Text("A scratchpad that stays out of the way.").font(.system(size: 12)).foregroundStyle(dim)
-                        padDots
-                    }
-                    Spacer(minLength: 0)
-                }
-                .padding(16)
-            }
-            .frame(height: 94)
-
-            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                linkTile("star.fill", "Star on GitHub", "It helps others find it") { open("https://github.com/Anubhavdxt/scrap") }
-                linkTile("sparkles", "What's new", "Release notes") { open("https://github.com/Anubhavdxt/scrap/releases/latest") }
-                linkTile("bubble.left.and.bubble.right", "Discussions", "Ask, share ideas") { open("https://github.com/Anubhavdxt/scrap/discussions") }
-                linkTile("exclamationmark.bubble", "Report an issue", "Something broken?") { open("https://github.com/Anubhavdxt/scrap/issues/new/choose") }
-            }
-
-            Button {
-                model.showSayHi = true
-                NotificationCenter.default.post(name: .toggleSettings, object: nil) // closes this pane
-            } label: {
-                Label("Say hi", systemImage: "hand.wave").font(.system(size: 12, weight: .medium)).frame(maxWidth: .infinity)
-            }
-            .controlSize(.regular)
-
-            Text("Open source (MIT). Your pads are plain files; nothing leaves your Mac.").font(.system(size: 11)).foregroundStyle(dim)
-                .frame(maxWidth: .infinity)
-        }
-    }
-
-    /// The icon in use: the chosen Dock icon, else the app's own, else a drawn stand-in (never a generic folder).
-    @ViewBuilder private var logo: some View {
-        if let image = AppIcons.image(appIcon) ?? AppIcons.image(AppIcons.default) {
-            Image(nsImage: image).resizable().shadow(color: .black.opacity(0.35), radius: 8, y: 4)
-        } else {
-            RoundedRectangle(cornerRadius: 17).fill(LinearGradient(colors: [Color(red: 0.14, green: 0.33, blue: 0.48), Color(red: 0.05, green: 0.13, blue: 0.21)], startPoint: .top, endPoint: .bottom))
-                .overlay(Capsule().fill(Color(red: 0.98, green: 0.96, blue: 0.91)).frame(width: 40, height: 46).rotationEffect(.degrees(-5)))
-        }
-    }
-
-    /// The seven pad colours; click one to jump to that pad.
-    private var padDots: some View {
-        HStack(spacing: 7) {
-            ForEach(1...7, id: \.self) { n in
-                Button {
-                    model.open(number: n)
-                    NotificationCenter.default.post(name: .toggleSettings, object: nil)
-                } label: {
-                    Circle().fill(PadColors.color(for: n)).frame(width: 12, height: 12)
-                        .overlay(Circle().strokeBorder(.white.opacity(n == model.pad.number ? 0.9 : 0), lineWidth: 1.5))
-                }
-                .buttonStyle(.plain)
-                .help("Pad \(n)")
-            }
-        }
-        .padding(.horizontal, 9).padding(.vertical, 6)
-        .background(Capsule().fill(Color.black.opacity(theme.isDark ? 0.28 : 0.08)))
-    }
-
-    private func linkTile(_ icon: String, _ title: String, _ subtitle: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            HStack(spacing: 10) {
-                Image(systemName: icon).font(.system(size: 14, weight: .semibold)).foregroundStyle(accent)
-                    .frame(width: 30, height: 30)
-                    .background(Circle().fill(accent.opacity(0.16)))
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.system(size: 12, weight: .semibold))
-                    Text(subtitle).font(.system(size: 10)).foregroundStyle(dim)
-                }
-                Spacer(minLength: 0)
-            }
-            .padding(8)
-            .background(RoundedRectangle(cornerRadius: 10).fill(fg.opacity(0.06)))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func open(_ url: String) {
-        if let url = URL(string: url) { NSWorkspace.shared.open(url) }
     }
 
     // MARK: Layout helpers

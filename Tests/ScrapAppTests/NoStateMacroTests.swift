@@ -1,6 +1,6 @@
 import XCTest
 
-/// `@State` is a macro on the macOS 27 SDK and its plugin ships only with Xcode, so a Homebrew build with just the
+/// `@State` is a macro on the macOS 27 SDK and its plugin ships only with Xcode, so a build with just the
 /// Command Line Tools would fail. The app uses `Local` (Sources/ScrapApp/LocalState.swift) instead.
 final class NoStateMacroTests: XCTestCase {
     func testTheAppDoesNotUseTheStateMacro() throws {

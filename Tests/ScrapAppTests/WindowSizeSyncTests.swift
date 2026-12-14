@@ -6,16 +6,15 @@ import ScrapCore
 final class WindowSizeSyncTests: XCTestCase {
     private var home: URL!
     private var oldHome: String?
-    private let keys = ["windowCols", "windowRows", "fontSize", "sayHiDone"]
+    private let keys = ["windowCols", "windowRows", "fontSize"]
 
     override func setUpWithError() throws {
         home = FileManager.default.temporaryDirectory.appendingPathComponent("scrap-size-\(UUID().uuidString)")
         try FileManager.default.createDirectory(at: home.appendingPathComponent("pads"), withIntermediateDirectories: true)
         oldHome = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
+        usePads(in: home.appendingPathComponent("pads"))
         for key in keys { UserDefaults.standard.removeObject(forKey: key) }
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
     }
 
     override func tearDownWithError() throws {

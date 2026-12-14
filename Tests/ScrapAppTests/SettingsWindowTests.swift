@@ -35,8 +35,7 @@ final class SettingsWindowTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; UserDefaults.standard.removeObject(forKey: "windowFloating"); try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: home.appendingPathComponent("pads"))
         UserDefaults.standard.set(true, forKey: "windowFloating")
 
         let controller = SettingsWindowController(model: EditorModel())
@@ -59,8 +58,7 @@ final class SettingsWindowTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: home.appendingPathComponent("pads"))
         let model = EditorModel()
         let editor = EditorWindowController(model: model)
         let settings = SettingsWindowController(model: model)
@@ -84,8 +82,7 @@ final class SettingsWindowLayoutTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: home.appendingPathComponent("pads"))
 
         let controller = SettingsWindowController(model: EditorModel())
         controller.show(beside: nil)

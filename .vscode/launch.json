@@ -19,26 +19,6 @@
       "target": "ScrapApp",
       "configuration": "release",
       "preLaunchTask": "swift: Build Release ScrapApp"
-    },
-    {
-      "type": "swift",
-      "request": "launch",
-      "args": [],
-      "cwd": "${workspaceFolder:scrap}",
-      "name": "Debug scrap-cli",
-      "target": "scrap-cli",
-      "configuration": "debug",
-      "preLaunchTask": "swift: Build Debug scrap-cli"
-    },
-    {
-      "type": "swift",
-      "request": "launch",
-      "args": [],
-      "cwd": "${workspaceFolder:scrap}",
-      "name": "Release scrap-cli",
-      "target": "scrap-cli",
-      "configuration": "release",
-      "preLaunchTask": "swift: Build Release scrap-cli"
     }
   ]
 }

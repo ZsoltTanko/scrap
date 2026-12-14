@@ -21,7 +21,6 @@ final class EditorModel: ObservableObject {
     /// Whether the search looks through every pad (⌘K and the search button) or only the open one (⌘F).
     @Published private(set) var searchesAllPads = true
     @Published var showClear = false
-    @Published var showSayHi: Bool
     /// The pad whose tab title is being edited, if one is.
     @Published var renamingTab: Int?
     /// Set when the "open on top" hotkey opens the editor window: it stays above other windows until it is next hidden,
@@ -58,7 +57,6 @@ final class EditorModel: ObservableObject {
         self.text = text
         self.lastSaved = text
         self.error = startupError
-        self.showSayHi = !UserDefaults.standard.bool(forKey: "sayHiDone")
         resolveConflicts()
         refreshPads()
         startWatching()
@@ -158,7 +156,7 @@ final class EditorModel: ObservableObject {
     func setPadCount(_ count: Int) {
         flush()
         do {
-            try Config.setPadCount(count)
+            Config.setPadCount(count)
             store = try PadStore(folder: store.folder, count: Config.padCount())
             padCount = store.count
             refreshPads()
@@ -170,7 +168,7 @@ final class EditorModel: ObservableObject {
     func setFolder(_ url: URL?) {
         flush()
         do {
-            try Config.setFolder(url)
+            Config.setFolder(url)
             store = try PadStore(folder: Config.folder(), count: Config.padCount())
             folder = store.folder
             startWatching()
@@ -189,61 +187,6 @@ final class EditorModel: ObservableObject {
         watcher = FolderWatcher(folder: store.folder) { [weak self] in
             MainActor.assumeIsolated { self?.folderChanged() }
         }
-    }
-
-    /// What a `scrap://` link did.
-    enum LinkOutcome: Equatable {
-        case opened(pad: Int?)
-        case added(pad: Int)
-        case ignored
-    }
-
-    /// Acts on a `scrap://` link (see `ScrapURL`). Links can come from anywhere, so they can open a pad or add text and
-    /// nothing else; adding says so in a notice and can be turned off in Settings.
-    @discardableResult
-    func handle(_ url: URL) -> LinkOutcome {
-        switch ScrapURL.parse(url) {
-        case .failure(let problem):
-            if problem != .notScrap { show(notice: "Ignored a scrap:// link: \(problem.errorDescription ?? "not understood")") }
-            return .ignored
-        case .success(.open(let number)):
-            if let number {
-                guard store.pad(number) != nil else {
-                    show(notice: "Ignored a link: there is no pad \(number)")
-                    return .ignored
-                }
-                open(number: number)
-            }
-            return .opened(pad: number)
-        case .success(.add(let text, let number)):
-            guard UserDefaults.standard.object(forKey: "allowURLAdd") as? Bool ?? true else {
-                show(notice: "A link tried to add text. Turn that on in Settings > General to allow it.")
-                return .ignored
-            }
-            flush() // whatever is being typed is saved first, so the addition goes after it
-            do {
-                let target = try store.add(text, to: number)
-                refreshPads()
-                if target.number == pad.number, let content = try? store.read(pad) {
-                    lastSaved = content
-                    self.text = content
-                }
-                show(notice: "Added to pad \(target.number) from a link")
-                return .added(pad: target.number)
-            } catch {
-                show(notice: "Ignored a link: \(error.localizedDescription)")
-                return .ignored
-            }
-        }
-    }
-
-    /// Closes the say-hi screen for good. A nil entry means the user skipped.
-    func finishSayHi(_ entry: HelloEntry?) {
-        if let entry {
-            do { try HelloStore().save(entry) } catch { report("Couldn't save your note: \(error.localizedDescription)") }
-        }
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
-        showSayHi = false
     }
 
     private func refreshPads() {

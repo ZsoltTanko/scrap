@@ -57,15 +57,14 @@ final class EditorWindowControllerTests: XCTestCase {
         try FileManager.default.createDirectory(at: home.appendingPathComponent("pads"), withIntermediateDirectories: true)
         oldHome = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: home.appendingPathComponent("pads"))
         UserDefaults.standard.removeObject(forKey: "windowFloating")
         UserDefaults.standard.removeObject(forKey: "NSWindow Frame ScrapEditorWindow")
     }
 
     override func tearDownWithError() throws {
         if let oldHome { setenv("HOME", oldHome, 1) }
-        for key in ["sayHiDone", "windowFloating", "NSWindow Frame ScrapEditorWindow", "lastPad"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["windowFloating", "NSWindow Frame ScrapEditorWindow", "lastPad"] { UserDefaults.standard.removeObject(forKey: key) }
         try? FileManager.default.removeItem(at: home)
     }
 
@@ -172,7 +171,7 @@ final class EditorWindowControllerTests: XCTestCase {
 
     /// ⌘1–⌘9 and ⌃1–⌃9 open that pad.
     func testCommandOrControlWithADigitOpensThatPad() throws {
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 9), home: home)
+        usePads(in: home.appendingPathComponent("pads"), count: 9)
         let model = EditorModel()
         let controller = EditorWindowController(model: model)
         controller.show()
@@ -209,11 +208,10 @@ final class WindowedSnapshotTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
+        usePads(in: pads)
         try "# Window mode\n- [ ] no traffic lights\nsecond line".write(to: pads.appendingPathComponent("1.md"), atomically: true, encoding: .utf8)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
         UserDefaults.standard.removeObject(forKey: "NSWindow Frame ScrapEditorWindow")
-        defer { UserDefaults.standard.removeObject(forKey: "sayHiDone"); UserDefaults.standard.removeObject(forKey: "NSWindow Frame ScrapEditorWindow") }
+        defer { UserDefaults.standard.removeObject(forKey: "NSWindow Frame ScrapEditorWindow") }
 
         let controller = EditorWindowController(model: EditorModel())
         controller.show()
@@ -308,14 +306,13 @@ final class WindowFollowsPointerTests: XCTestCase {
         try FileManager.default.createDirectory(at: home.appendingPathComponent("pads"), withIntermediateDirectories: true)
         oldHome = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: home.appendingPathComponent("pads"))
         UserDefaults.standard.removeObject(forKey: "NSWindow Frame ScrapEditorWindow")
     }
 
     override func tearDownWithError() throws {
         if let oldHome { setenv("HOME", oldHome, 1) }
-        for key in ["sayHiDone", "NSWindow Frame ScrapEditorWindow", "lastPad"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["NSWindow Frame ScrapEditorWindow", "lastPad"] { UserDefaults.standard.removeObject(forKey: key) }
         try? FileManager.default.removeItem(at: home)
     }
 

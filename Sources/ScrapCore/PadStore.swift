@@ -1,15 +1,5 @@
 import Foundation
 
-public enum PadStoreError: LocalizedError {
-    case noSuchPad(Int, max: Int)
-
-    public var errorDescription: String? {
-        switch self {
-        case .noSuchPad(let n, let max): "There is no pad \(n). Pads are numbered 1 to \(max)."
-        }
-    }
-}
-
 /// A fixed set of numbered pads (1...count) backed by `<n>.md` files. Files are created on first write.
 public final class PadStore {
     public let folder: URL
@@ -52,30 +42,5 @@ public final class PadStore {
 
     public func clear(_ pad: Pad) throws {
         try write("", to: pad)
-    }
-
-    /// Where `add` goes without an explicit pad: the last empty pad, else the last pad.
-    public func addTarget() -> Pad {
-        list().last { $0.isEmpty } ?? pad(count)!
-    }
-
-    /// Puts `text` in the pad: replaces an empty pad, appends (after a blank line) otherwise.
-    @discardableResult
-    public func add(_ text: String, to number: Int? = nil) throws -> Pad {
-        let target: Pad
-        if let number {
-            guard let p = pad(number) else { throw PadStoreError.noSuchPad(number, max: count) }
-            target = p
-        } else {
-            target = addTarget()
-        }
-        let body = text.trimmingCharacters(in: .newlines) + "\n"
-        let existing = try read(target)
-        if existing.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
-            try write(body, to: target)
-        } else {
-            try write(existing.trimmingCharacters(in: .newlines) + "\n\n" + body, to: target)
-        }
-        return target
     }
 }

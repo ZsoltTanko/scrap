@@ -16,14 +16,13 @@ final class SearchTests: XCTestCase {
         try FileManager.default.createDirectory(at: pads, withIntermediateDirectories: true)
         oldHome = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
-        for key in ["lastPad", "sayHiDone"] { UserDefaults.standard.removeObject(forKey: key) }
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: pads)
+        for key in ["lastPad"] { UserDefaults.standard.removeObject(forKey: key) }
     }
 
     override func tearDownWithError() throws {
         if let oldHome { setenv("HOME", oldHome, 1) }
-        for key in ["lastPad", "sayHiDone"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["lastPad"] { UserDefaults.standard.removeObject(forKey: key) }
         try? FileManager.default.removeItem(at: home)
     }
 
@@ -188,8 +187,7 @@ final class SearchDisplayTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: pads)
         try "Integrated environmental and navigation dynamics".write(to: pads.appendingPathComponent("1.md"), atomically: true, encoding: .utf8)
         try "# Heading1 ## Heading2 ### Heading3".write(to: pads.appendingPathComponent("3.md"), atomically: true, encoding: .utf8)
         let model = EditorModel()

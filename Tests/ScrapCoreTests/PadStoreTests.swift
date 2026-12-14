@@ -32,23 +32,6 @@ final class PadStoreTests: XCTestCase {
         XCTAssertTrue(store.list()[1].isEmpty)
     }
 
-    func testAddGoesToLastEmptyPadThenAppendsToLast() throws {
-        XCTAssertEqual(try store.add("a").number, 7)
-        XCTAssertEqual(try store.add("b").number, 6)
-        for n in 1...5 { try store.write("x", to: store.pad(n)!) }
-        XCTAssertEqual(store.addTarget().number, 7)
-        let last = try store.add("c")
-        XCTAssertEqual(last.number, 7)
-        XCTAssertEqual(try store.read(last), "a\n\nc\n")
-    }
-
-    func testAddToExplicitPad() throws {
-        try store.add("one", to: 2)
-        try store.add("two", to: 2)
-        XCTAssertEqual(try store.read(store.pad(2)!), "one\n\ntwo\n")
-        XCTAssertThrowsError(try store.add("x", to: 9))
-    }
-
     func testCountIsClamped() throws {
         XCTAssertEqual(try PadStore(folder: dir, count: 0).count, 1)
         XCTAssertEqual(try PadStore(folder: dir, count: 500).count, Config.maxPads)
@@ -69,26 +52,23 @@ final class PadStoreTests: XCTestCase {
         XCTAssertTrue(Config.defaultFolder(home: home).path.hasSuffix("CloudDocs/scrap"))
     }
 
-    func testConfigFile() throws {
+    func testSettings() throws {
+        let suite = "scrap-tests-\(UUID().uuidString)"
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
         let home = dir.appendingPathComponent("home")
-        XCTAssertEqual(Config.padCount(home: home), 7)
-        try Config.setPadCount(12, home: home)
-        XCTAssertEqual(Config.padCount(home: home), 12)
-        var file = Config.loadFile(home: home)
-        file.folder = "~/notes"
-        try Config.save(file, home: home)
-        XCTAssertEqual(Config.folder(home: home).lastPathComponent, "notes")
-        try Config.setPadCount(1000, home: home)
-        XCTAssertEqual(Config.padCount(home: home), Config.maxPads)
-        XCTAssertEqual(Config.loadFile(home: home).folder, "~/notes", "saving keeps other keys")
-        try Config.setFolder(home.appendingPathComponent("elsewhere"), home: home)
-        XCTAssertEqual(Config.loadFile(home: home).folder, "~/elsewhere")
-        XCTAssertEqual(Config.folder(home: home).lastPathComponent, "elsewhere")
-        XCTAssertEqual(Config.padCount(home: home), Config.maxPads, "saving the folder keeps the pad count")
-        try Config.setFolder(nil, home: home)
-        XCTAssertEqual(Config.folder(home: home), Config.defaultFolder(home: home))
-        try "not json".write(to: Config.configURL(home: home), atomically: true, encoding: .utf8)
-        XCTAssertEqual(Config.folder(home: home), Config.defaultFolder(home: home))
-        XCTAssertEqual(Config.padCount(home: home), 7)
+        XCTAssertEqual(Config.padCount(defaults: defaults), 7)
+        XCTAssertEqual(Config.folder(defaults: defaults, home: home), Config.defaultFolder(home: home))
+        Config.setPadCount(12, defaults: defaults)
+        XCTAssertEqual(Config.padCount(defaults: defaults), 12)
+        Config.setPadCount(1000, defaults: defaults)
+        XCTAssertEqual(Config.padCount(defaults: defaults), Config.maxPads)
+        Config.setPadCount(0, defaults: defaults)
+        XCTAssertEqual(Config.padCount(defaults: defaults), 1)
+        Config.setFolder(home.appendingPathComponent("elsewhere"), defaults: defaults)
+        XCTAssertEqual(Config.folder(defaults: defaults, home: home).lastPathComponent, "elsewhere")
+        XCTAssertEqual(Config.padCount(defaults: defaults), 1, "saving the folder keeps the pad count")
+        Config.setFolder(nil, defaults: defaults)
+        XCTAssertEqual(Config.folder(defaults: defaults, home: home), Config.defaultFolder(home: home))
     }
 }

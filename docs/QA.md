@@ -1,24 +1,17 @@
 # Manual QA checklist
 
-`swift test` covers the logic (pads, config, conflicts, list editing, the editor model). These checks cover what only
-a human at a real Mac can see. Run them before a release, with a freshly built app:
+`swift test` covers the logic (pads, settings, conflicts, list editing, the editor model). These checks cover what only
+a human at a real Mac can see. Run the relevant ones after a change, with a freshly built app:
 
     make app && open build/Scrap.app
 
-Tip: to see the first-launch card again, run `defaults delete dev.anubhav.scrap sayHiDone`.
 Do not run `sudo make`: it leaves root-owned files in `build/` that break the next build.
-
-## Install
-- [ ] `brew tap Anubhavdxt/scrap https://github.com/Anubhavdxt/scrap && brew install scrap` builds and installs
-- [ ] `scrap link` links the app into /Applications and `open -a Scrap` launches it, with no Gatekeeper warning
-- [ ] `scrap --version` matches the release; `brew test scrap` passes
-- [ ] `scrap unlink` removes only the link (and refuses to touch a real `Scrap.app`)
 
 ## Menu bar and popover
 - [ ] The menu bar icon is the scrap logo and tints correctly in light and dark menu bars; there is no Dock icon
 - [ ] Esc closes the editor (and closes settings first when it's open); Settings > General > "Esc closes the window" turns that off
 - [ ] Code blocks: the ``` lines are not visible (only a thin strip of padding where they were) and the language sits at the panel's top-right; the opening fence comes back when the caret is on it, so the language can be edited; Settings > Editor > Markdown marks Dim/Show and raw mode keep the fences visible; a block with no language has no label; a ``` line inside a longer ```` block is shown as code
-- [ ] No footer: errors and notices (a save failure, a sync conflict, text added by a link) appear in a small label at the bottom of the editor only while there is one; the eye button at the top right switches raw/rendered (tooltips "Show raw markdown" and "Show rendered text"); formatting is in the Format menu and its shortcuts (disabled when empty)
+- [ ] No footer: errors and notices (a save failure, a sync conflict) appear in a small label at the bottom of the editor only while there is one; the eye button at the top right switches raw/rendered (tooltips "Show raw markdown" and "Show rendered text"); formatting is in the Format menu and its shortcuts (disabled when empty)
 - [ ] Click the icon: the popover drops down from it and you can type immediately
 - [ ] ⌃⌥Space shows and hides it from any app
 - [ ] Clicking outside closes it; switching apps closes it; text typed just before closing is saved
@@ -61,30 +54,17 @@ Do not run `sudo make`: it leaves root-owned files in `build/` that break the ne
 - [ ] ⇧⌘⌫ clears the pad after a confirmation (and Esc cancels it)
 - [ ] Changing the pad count in Settings hides and restores pads without losing text
 
-## Links
-- [ ] With scrap running, `open "scrap://add?text=hello%20world&pad=2"` puts the text in pad 2 and the footer says "Added to pad 2 from a link"; without `pad` it goes where `scrap add` would; text you were typing in the open pad is kept and the addition follows it
-- [ ] `open "scrap://open?pad=3"` brings scrap up on pad 3; `scrap://read?...`, a bad pad, an empty or oversized text are ignored with an "Ignored a scrap:// link" notice and change nothing
-- [ ] Settings > Editor > "scrap:// links add text" off: an add is refused with a notice (opening still works)
-- [ ] The bookmarklet in the README sends the current page to scrap (the browser asks before opening the link)
-
 ## Settings
 - [ ] The gear opens an attached settings popover and both stay open together
 - [ ] Clicking in the editor closes settings only; clicking outside closes both; Esc closes settings first, then the editor
-- [ ] Four tabs (General, Appearance, Editor, About), each fitting the pane without scrolling; Quit sits beside "Open scrap at login"; the About tab has the logo, the seven pad dots (click one to jump to that pad), links (Star, What's new, Discussions, Report an issue) and Say hi; the last tab is remembered, an old saved "Shortcuts" or "Window" opens General; ⌃Tab cycles
+- [ ] Three tabs (General, Appearance, Editor), each fitting the pane without scrolling; Quit sits beside "Open scrap at login"; the footer shows only the version; the last tab is remembered, an old saved "Shortcuts", "Window" or "About" opens General; ⌃Tab cycles
 - [ ] The pane follows the selected theme and re-themes when the theme or Auto/Light/Dark changes
 - [ ] Recording a new global shortcut works; a taken one shows an error and keeps the old one; Reset works
-- [ ] Choosing another pad folder switches pads; "Use default" goes back; old files stay put
+- [ ] Choosing another pad folder switches pads; "Default" goes back; old files stay put; the folder and pad count survive a relaunch
 - [ ] "Open scrap at login" registers (approve it in System Settings if asked)
 
-## Say hi
-- [ ] The first-launch card appears once, fields get focus, a bad email is flagged, Skip and Esc dismiss it
-- [ ] "Say hi" saves to `~/Library/Application Support/scrap/hello.json` and says nothing was sent
-- [ ] The Discussions, idea and star links open the right GitHub pages; About > Say hi… reopens the card
-
-## Files, CLI and sync
+## Files and sync
 - [ ] Editing a pad file in another editor reloads in the app (unless you have unsaved typing)
-- [ ] `scrap add "x"` fills the last empty pad, `scrap add -p 2` targets pad 2, `scrap show 2` and `scrap list` work
-- [ ] The CLI and the app agree on the folder and pad count (`~/.config/scrap/config.json`)
 - [ ] Two Macs: edit the same pad on both while offline, then reconnect. A `3 2.md` style copy is merged into the pad under a
       "conflicting version from sync" line, the copy moves to `.conflicts/`, and a notice shows. (Not yet verified on real iCloud.)
 
@@ -96,9 +76,8 @@ Do not run `sudo make`: it leaves root-owned files in `build/` that break the ne
 - [ ] Settings > Editor: the font family and size share one row, and the reset arrow appears when the size is not the default and is not clipped
 - [ ] Settings > Editor > Line height steps by 0.1 from 1.2 (the font's own height, lines tight) to 2.0, 1.5 by default, with a reset arrow when it is not 1.5; an open pad is laid out again at once, its bullets, task icons and dividers still centred on their lines; the choice survives a relaunch
 - [ ] Settings tabs: hovering and selecting a tab gives tiles of exactly the same size, for every tab; the key hints in Settings > Editor list search, previous/next pad, go to pad, settings and close (no clear)
-- [ ] `scrap uninstall` (Homebrew install): asks to confirm (or `--yes`), removes the Applications link first, then runs `brew uninstall scrap`; no dead link is left; your pads and settings are untouched; run from a `make install` copy or a build folder it refuses with a message and changes nothing; a real `Scrap.app` in Applications is left alone
 - [ ] Settings > General > Open scrap at login: switching it on or off shows a short note above the footer ("scrap will open when you log in." / "scrap won't open at login."; an approval request or a failure says so) that fades after a few seconds and never moves the settings
-- [ ] The editor behind the search panel, Say hi and the clear confirmation is blurred a little (0.6 pt) and sharp again when they close
+- [ ] The editor behind the search panel and the clear confirmation is blurred a little (0.6 pt) and sharp again when they close
 - [ ] Dragging the popover's top bar off the menu bar icon: the window appears under the pointer and keeps following it smoothly until you let go (no second grab, no sliding sideways); it never goes under the menu bar; the drag from the far right of the screen (where the icon is) works the same as from the middle
 - [ ] Window size: the popover and the detached window are the same size (Settings > General > Size, columns × rows), except that the popover is cut down to fit the screen. Changing the steppers, the font size or the line height resizes an open detached window (its top-left corner stays put); dragging a window edge snaps to whole columns and rows and the steppers follow when you let go; the popover opens at that size afterwards; relaunching keeps the size. A size macOS gives the window (filling the screen, tiling) stays when another setting changes, such as the eye or the column button
 - [ ] The arrows beside the eye keep wrapped text to a column in the middle of a wide window (about 44 times the font size wide, so ⌘+ widens it), with the scroll bar still at the window's edge; in a window narrower than that, and with wrapping off, the text fills the width as before; the choice is remembered and applies to the popover too

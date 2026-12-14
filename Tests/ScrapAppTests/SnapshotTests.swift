@@ -348,11 +348,9 @@ final class PopoverSnapshotTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
+        usePads(in: pads)
         try "# Ideas\n- [ ] buy **milk**\n- [x] call back\nsee https://example.com".write(to: pads.appendingPathComponent("1.md"), atomically: true, encoding: .utf8)
         try "second pad".write(to: pads.appendingPathComponent("3.md"), atomically: true, encoding: .utf8)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
-        defer { UserDefaults.standard.removeObject(forKey: "sayHiDone") }
 
         let model = EditorModel()
         let size = WindowSize.current()
@@ -379,16 +377,15 @@ final class NarrowColumnSnapshotTests: XCTestCase {
         try FileManager.default.createDirectory(at: pads, withIntermediateDirectories: true)
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
-        let keys = ["sayHiDone", "narrowColumn", "appearance"]
+        let keys = ["narrowColumn", "appearance"]
         defer {
             if let old { setenv("HOME", old, 1) }
             keys.forEach { UserDefaults.standard.removeObject(forKey: $0) }
             try? FileManager.default.removeItem(at: home)
         }
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
+        usePads(in: pads)
         let paragraph = "The tangible example is a long paragraph of prose that wraps over several lines, so the width of the column decides how many words sit on each line and how far the eye travels from one edge to the other."
         try "# Notes\n\n\(paragraph)\n\n---\n\n\(paragraph)\n\n- [ ] a task\n- a bullet\n".write(to: pads.appendingPathComponent("1.md"), atomically: true, encoding: .utf8)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
         UserDefaults.standard.set(true, forKey: "narrowColumn")
         UserDefaults.standard.set("dark", forKey: "appearance")
 
@@ -554,12 +551,11 @@ final class EditorSnapshotTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
+        usePads(in: pads)
         let text = "# Salary discussion\nI'm open to **negotiations** as per market standards.\n- [ ] Send a follow-up e-mail after 48 hours\n- plain bullet with `code` inside\n\n```swift\nlet x = 1\n```\nSee https://example.com now."
         try text.write(to: pads.appendingPathComponent("3.md"), atomically: true, encoding: .utf8)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
         UserDefaults.standard.set(3, forKey: "lastPad")
-        defer { ["sayHiDone", "lastPad", "rendered"].forEach { UserDefaults.standard.removeObject(forKey: $0) } }
+        defer { ["lastPad", "rendered"].forEach { UserDefaults.standard.removeObject(forKey: $0) } }
         let model = EditorModel()
         let size = WindowSize.current()
         let view = NSHostingView(rootView: ContentView(model: model).frame(width: size.width, height: size.height))
@@ -915,7 +911,7 @@ final class SettingsAppearanceSnapshotTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
+        usePads(in: home.appendingPathComponent("pads"))
         UserDefaults.standard.set("Appearance", forKey: "settingsTab")
         let samples: [SmartBullets.Pair] = [SmartBullets.Pair(open: "◇", done: "◆"), SmartBullets.Pair(open: "🟡", done: "🟢")]
         UserDefaults.standard.set(CustomBullets.encode(samples), forKey: "customBullets")
