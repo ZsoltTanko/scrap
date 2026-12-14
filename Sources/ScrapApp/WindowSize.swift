@@ -18,7 +18,7 @@ enum WindowSize {
     static func contentSize(cols: Int, rows: Int) -> CGSize {
         let font = EditorFont.current
         let cell = EditorFont.cellWidth(font)
-        let line = NSLayoutManager().defaultLineHeight(for: font)
+        let line = EditorFont.lineHeight(for: font)
         return CGSize(
             width: ceil(CGFloat(cols) * cell + 2 * (textInset + linePadding)),
             height: ceil(CGFloat(rows) * line + 2 * textInset + topBar + statusLine + dividers)
@@ -29,7 +29,7 @@ enum WindowSize {
     static func cells(forContentSize size: CGSize) -> (cols: Int, rows: Int) {
         let font = EditorFont.current
         let cell = EditorFont.cellWidth(font)
-        let line = NSLayoutManager().defaultLineHeight(for: font)
+        let line = EditorFont.lineHeight(for: font)
         let cols = Int(((size.width - 2 * (textInset + linePadding)) / cell).rounded())
         let rows = Int(((size.height - 2 * textInset - topBar - statusLine - dividers) / line).rounded())
         return (max(cols, colsRange.lowerBound), max(rows, rowsRange.lowerBound))

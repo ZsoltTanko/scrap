@@ -166,6 +166,24 @@ struct EditorView: NSViewRepresentable {
             DispatchQueue.main.async { view.needsDisplay = true }
         }
 
+        /// Makes every line `EditorFont.lineHeight` times its largest font size, with the text centred in the added room.
+        func layoutManager(_ layoutManager: NSLayoutManager, shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<NSRect>,
+                           lineFragmentUsedRect: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
+                           in textContainer: NSTextContainer, forGlyphRange glyphRange: NSRange) -> Bool {
+            guard let storage = layoutManager.textStorage else { return false }
+            var size: CGFloat = 0
+            storage.enumerateAttribute(.font, in: layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil), options: []) { value, _, _ in
+                size = max(size, (value as? NSFont)?.pointSize ?? 0)
+            }
+            let natural = lineFragmentRect.pointee.height
+            let extra = EditorFont.lineHeight(forSize: size, natural: natural) - natural
+            guard extra > 0 else { return false }
+            lineFragmentRect.pointee.size.height += extra
+            lineFragmentUsedRect.pointee.size.height += extra
+            baselineOffset.pointee += (extra / 2).rounded(.down)
+            return true
+        }
+
         deinit {
             focusObserver.map(NotificationCenter.default.removeObserver)
             revealObserver.map(NotificationCenter.default.removeObserver)

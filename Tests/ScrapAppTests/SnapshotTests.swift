@@ -287,7 +287,7 @@ final class NestedEmphasisStyleTests: XCTestCase {
     private func traits(_ tv: NSTextView, at i: Int) -> NSFontDescriptor.SymbolicTraits {
         guard let font = tv.textStorage?.attribute(.font, at: i, effectiveRange: nil) as? NSFont else { return [] }
         var t = font.fontDescriptor.symbolicTraits
-        if EditorFont.isBold(font) { t.insert(.bold) }   // the heavy weight counts as bold
+        if EditorFont.isBold(font) { t.insert(.bold) }   // Semibold and heavier count as bold
         return t
     }
 
@@ -587,18 +587,19 @@ final class EditorSnapshotTests: XCTestCase {
     }
 }
 
-/// Bold is one weight heavier than the system's regular "Bold", in every kind of font.
+/// Bold is Semibold in the proportional font, and one weight heavier than the system's "Bold" in monospaced fonts,
+/// where the bold trait gives only Semibold and that barely shows.
 @MainActor
 final class BoldWeightTests: XCTestCase {
     private let heavy = NSFont.Weight.heavy.rawValue
+    private let semibold = NSFont.Weight.semibold.rawValue
 
     func testProportionalSystemFont() {
         let f = EditorFont.styled(.systemFont(ofSize: 14), bold: true, italic: false)
-        XCTAssertGreaterThanOrEqual(EditorFont.weight(of: f), heavy - 0.01)
+        XCTAssertEqual(EditorFont.weight(of: f), semibold, accuracy: 0.01)
+        XCTAssertTrue(EditorFont.isBold(f), "Semibold counts as bold")
         XCTAssertFalse(EditorFont.isItalic(f))
         XCTAssertFalse(f.isFixedPitch)
-        let old = NSFont(descriptor: NSFont.systemFont(ofSize: 14).fontDescriptor.withSymbolicTraits(.bold), size: 14)!
-        XCTAssertGreaterThan(EditorFont.weight(of: f), EditorFont.weight(of: old), "heavier than the old bold")
     }
 
     func testMonospacedSystemFontWasOnlySemiboldBefore() {
@@ -613,14 +614,19 @@ final class BoldWeightTests: XCTestCase {
 
     func testBoldAndItalicTogetherInEveryFont() {
         for base in [NSFont.systemFont(ofSize: 14), .monospacedSystemFont(ofSize: 14, weight: .regular)] {
+            let bold = EditorFont.boldWeight(monospaced: base.isFixedPitch).rawValue
             let both = EditorFont.styled(base, bold: true, italic: true)
-            XCTAssertTrue(EditorFont.isBold(both) && EditorFont.weight(of: both) >= heavy - 0.01, base.fontName)
+            XCTAssertTrue(EditorFont.isBold(both), base.fontName)
+            XCTAssertEqual(EditorFont.weight(of: both), bold, accuracy: 0.01, base.fontName)
             XCTAssertTrue(EditorFont.isItalic(both), base.fontName)
             XCTAssertEqual(both.isFixedPitch, base.isFixedPitch, "family kind is kept")
             // Adding italic to bold text, then bold to italic text, gives the same thing.
             let a = EditorFont.styled(EditorFont.styled(base, bold: true, italic: false), bold: false, italic: true)
             let b = EditorFont.styled(EditorFont.styled(base, bold: false, italic: true), bold: true, italic: false)
-            for f in [a, b] { XCTAssertTrue(EditorFont.weight(of: f) >= heavy - 0.01 && EditorFont.isItalic(f), base.fontName) }
+            for f in [a, b] {
+                XCTAssertEqual(EditorFont.weight(of: f), bold, accuracy: 0.01, base.fontName)
+                XCTAssertTrue(EditorFont.isItalic(f), base.fontName)
+            }
         }
     }
 
@@ -641,15 +647,15 @@ final class BoldWeightTests: XCTestCase {
         XCTAssertGreaterThanOrEqual(EditorFont.weight(of: bigBold), heavy - 0.01)
     }
 
-    func testBoldTextInTheEditorIsHeavyInBothRenderedFonts() {
+    func testBoldTextInTheEditorIsSemiboldInProseAndHeavyInMonospace() {
         func weight(_ family: String, rendered: Bool, _ needle: String) -> CGFloat {
             let tv = HeavyEditor.make("# Head\n**strong** and plain\nlast", family: family, rendered: rendered)
             let r = (tv.string as NSString).range(of: needle)
             return EditorFont.weight(of: tv.textStorage!.attribute(.font, at: r.location, effectiveRange: nil) as! NSFont)
         }
-        XCTAssertGreaterThanOrEqual(weight("system", rendered: true, "strong"), heavy - 0.01, "rendered, proportional")
+        XCTAssertEqual(weight("system", rendered: true, "strong"), semibold, accuracy: 0.01, "rendered, proportional")
         XCTAssertGreaterThanOrEqual(weight("", rendered: true, "strong"), heavy - 0.01, "rendered, monospaced")
-        XCTAssertGreaterThanOrEqual(weight("system", rendered: true, "Head"), heavy - 0.01, "headings too")
+        XCTAssertEqual(weight("system", rendered: true, "Head"), semibold, accuracy: 0.01, "headings too")
         XCTAssertEqual(weight("system", rendered: true, "plain"), 0, accuracy: 0.01, "plain text is untouched")
     }
 }

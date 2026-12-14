@@ -75,7 +75,7 @@ final class TextColumnTests: XCTestCase {
         layout.ensureLayout(for: container)
         spin()
         let used = layout.usedRect(for: container).height
-        let line = layout.defaultLineHeight(for: EditorFont.font(size: 14, family: ""))
+        let line = EditorFont.lineHeight(for: EditorFont.font(size: 14, family: ""))
         XCTAssertEqual(tv.overscroll, scroll.contentSize.height - line - 2 * tv.textContainerInset.height, accuracy: 1, "a screenful of room below the text, less a line")
         XCTAssertEqual(tv.frame.height, used + 2 * tv.textContainerInset.height + tv.overscroll, accuracy: 1)
 

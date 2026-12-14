@@ -48,6 +48,7 @@ final class LiveStylingTests: XCTestCase {
             let live = try XCTUnwrap(tv.textStorage)
             // The same text laid out from scratch must put every line where the live view has it.
             let freshLayout = ScrapLayoutManager()
+            freshLayout.delegate = tv.layoutManager!.delegate   // the editor's delegate sets the line heights
             fresh.addLayoutManager(freshLayout)
             let freshContainer = NSTextContainer(size: NSSize(width: tv.textContainer!.size.width, height: CGFloat.greatestFiniteMagnitude))
             freshContainer.lineFragmentPadding = tv.textContainer!.lineFragmentPadding

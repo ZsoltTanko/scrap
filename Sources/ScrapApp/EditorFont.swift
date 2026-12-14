@@ -39,11 +39,26 @@ enum EditorFont {
         (text as NSString).size(withAttributes: [.font: font]).width
     }
 
-    /// How heavy bold text is: one step above the system "Bold", so it reads clearly as bold next to regular text.
-    static let boldWeight: NSFont.Weight = .heavy
+    /// Each line's height as a multiple of its font size, as in CSS. A font's own line height is about 1.2 times its
+    /// size, which packs the lines of a paragraph tight; 1.5 is what Notion and most text meant for reading use.
+    static let lineHeight: CGFloat = 1.5
 
-    /// `font` made bold (at `boldWeight`) and/or italic, optionally at another size. Keeps the family, and anything
-    /// already applied (a bold font stays bold when italic is added).
+    /// The height of a line whose largest font is `size` points: `lineHeight` times that, rounded to a whole point, or
+    /// `natural` (the height its fonts need) if that is more.
+    static func lineHeight(forSize size: CGFloat, natural: CGFloat) -> CGFloat { max((size * lineHeight).rounded(), natural) }
+
+    /// The height of a line of `font`.
+    static func lineHeight(for font: NSFont, layoutManager: NSLayoutManager = NSLayoutManager()) -> CGFloat {
+        lineHeight(forSize: font.pointSize, natural: layoutManager.defaultLineHeight(for: font))
+    }
+
+    /// How heavy bold text is. In a proportional font, Semibold: it reads clearly as bold next to regular text without
+    /// darkening the page, as in Notion and Claude. In a monospaced font, one step above the system "Bold": there the
+    /// bold trait gives only Semibold, which is barely heavier than regular.
+    static func boldWeight(monospaced: Bool) -> NSFont.Weight { monospaced ? .heavy : .semibold }
+
+    /// `font` made bold (at `boldWeight(monospaced:)`) and/or italic, optionally at another size. Keeps the family, and
+    /// anything already applied (a bold font stays bold when italic is added).
     ///
     /// Three kinds of font need three approaches: the system monospaced font ignores a weight set on its descriptor, so
     /// it is rebuilt at the weight; the proportional system font takes the weight on its descriptor; an installed family
@@ -57,7 +72,7 @@ enum EditorFont {
         }
 
         if font.fontName.hasPrefix(".AppleSystemUIFontMonospaced") {
-            let weight = bold ? boldWeight : NSFont.Weight(rawValue: self.weight(of: font))
+            let weight = bold ? boldWeight(monospaced: true) : NSFont.Weight(rawValue: self.weight(of: font))
             return withItalic(.monospacedSystemFont(ofSize: pt, weight: weight))
         }
 
@@ -66,7 +81,7 @@ enum EditorFont {
         if bold {
             // Replace only the weight inside the traits dictionary, so the italic flag set above survives.
             var traits = descriptor.object(forKey: .traits) as? [NSFontDescriptor.TraitKey: Any] ?? [:]
-            traits[.weight] = boldWeight.rawValue
+            traits[.weight] = boldWeight(monospaced: font.isFixedPitch).rawValue
             descriptor = descriptor.addingAttributes([.traits: traits])
         }
         var result = NSFont(descriptor: descriptor, size: pt) ?? font
@@ -82,7 +97,10 @@ enum EditorFont {
         return traits?[.weight] as? CGFloat ?? 0
     }
 
-    static func isBold(_ font: NSFont) -> Bool { weight(of: font) >= 0.35 || font.fontDescriptor.symbolicTraits.contains(.bold) }
+    /// Semibold or heavier counts as bold: it is the lightest weight bold text is given.
+    static func isBold(_ font: NSFont) -> Bool {
+        weight(of: font) >= NSFont.Weight.semibold.rawValue - 0.01 || font.fontDescriptor.symbolicTraits.contains(.bold)
+    }
     static func isItalic(_ font: NSFont) -> Bool { font.fontDescriptor.symbolicTraits.contains(.italic) }
 
     /// Installed monospaced font families.
