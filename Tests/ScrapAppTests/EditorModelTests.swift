@@ -16,21 +16,17 @@ final class EditorModelTests: XCTestCase {
         try fm.createDirectory(at: padsDir, withIntermediateDirectories: true)
         oldHome = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
-        for key in ["lastPad", "sayHiDone"] { UserDefaults.standard.removeObject(forKey: key) }
-        try writeConfig(folder: padsDir.path, pads: 7)
+        for key in ["lastPad"] { UserDefaults.standard.removeObject(forKey: key) }
+        usePads(in: padsDir)
     }
 
     override func tearDownWithError() throws {
         if let oldHome { setenv("HOME", oldHome, 1) }
-        for key in ["lastPad", "sayHiDone"] { UserDefaults.standard.removeObject(forKey: key) }
+        for key in ["lastPad"] { UserDefaults.standard.removeObject(forKey: key) }
         try? fm.removeItem(at: home)
     }
 
     // MARK: Helpers
-
-    private func writeConfig(folder: String, pads: Int) throws {
-        try Config.save(Config.File(folder: folder, pads: pads), home: home)
-    }
 
     private func pad(_ n: Int, in dir: URL? = nil) -> URL { (dir ?? padsDir).appendingPathComponent("\(n).md") }
 
@@ -85,8 +81,8 @@ final class EditorModelTests: XCTestCase {
         XCTAssertEqual(again.text, "third")
     }
 
-    func testPadCountComesFromTheConfig() throws {
-        try writeConfig(folder: padsDir.path, pads: 4)
+    func testPadCountComesFromTheSettings() throws {
+        usePads(in: padsDir, count: 4)
         let model = EditorModel()
         XCTAssertEqual(model.padCount, 4)
         XCTAssertEqual(model.pads.map(\.number), [1, 2, 3, 4])
@@ -95,7 +91,7 @@ final class EditorModelTests: XCTestCase {
     func testFallsBackWhenTheFolderCannotBeCreated() throws {
         let blocker = home.appendingPathComponent("file")
         try "x".write(to: blocker, atomically: true, encoding: .utf8)
-        try writeConfig(folder: blocker.appendingPathComponent("inside").path, pads: 7)
+        usePads(in: blocker.appendingPathComponent("inside"))
         let model = EditorModel()
         XCTAssertNotNil(model.error, "the user is told why their folder isn't used")
         XCTAssertEqual(model.pad.number, 1, "the editor still opens")
@@ -158,12 +154,12 @@ final class EditorModelTests: XCTestCase {
         XCTAssertEqual(model.padCount, 3)
         XCTAssertEqual(model.pad.number, 3, "moves off a pad that no longer exists")
         XCTAssertEqual(read(7), "seven", "nothing is deleted")
-        XCTAssertEqual(Config.padCount(home: home), 3, "and it's saved for the CLI")
+        XCTAssertEqual(Config.padCount(), 3, "and it's saved")
         model.setPadCount(7)
         XCTAssertEqual(model.pads[6].preview, "seven")
     }
 
-    func testChangingTheFolderSwitchesPadsAndSavesTheConfig() throws {
+    func testChangingTheFolderSwitchesPadsAndSavesIt() throws {
         try put("old", 1)
         let other = home.appendingPathComponent("elsewhere")
         try fm.createDirectory(at: other, withIntermediateDirectories: true)
@@ -175,7 +171,7 @@ final class EditorModelTests: XCTestCase {
         XCTAssertEqual(read(1), "old edited", "unsaved work goes to the old folder first")
         XCTAssertEqual(model.text, "new")
         XCTAssertEqual(model.folder.standardizedFileURL.path, other.standardizedFileURL.path)
-        XCTAssertEqual(Config.loadFile(home: home).folder, "~/elsewhere")
+        XCTAssertEqual(Config.folder().path, other.standardizedFileURL.path)
         model.setFolder(nil)
         XCTAssertEqual(model.folder.standardizedFileURL.path, Config.defaultFolder(home: home).standardizedFileURL.path)
     }
@@ -210,27 +206,6 @@ final class EditorModelTests: XCTestCase {
         XCTAssertTrue(merged.contains("mine") && merged.contains("from the other mac"))
         XCTAssertFalse(fm.fileExists(atPath: padsDir.appendingPathComponent("3 2.md").path))
     }
-
-    // MARK: Say hi
-
-    func testSayHiShowsOnceAndSavesLocallyOnly() throws {
-        let model = EditorModel()
-        XCTAssertTrue(model.showSayHi)
-        model.finishSayHi(HelloEntry(name: "A", email: "a@b.co", message: "hi"))
-        XCTAssertFalse(model.showSayHi)
-        XCTAssertTrue(UserDefaults.standard.bool(forKey: "sayHiDone"))
-        let saved = HelloStore().load()
-        XCTAssertEqual(saved.map(\.email), ["a@b.co"])
-        XCTAssertTrue(saved.allSatisfy { !$0.sentToServer })
-        XCTAssertFalse(EditorModel().showSayHi, "not shown again")
-    }
-
-    func testSkippingSayHiSavesNothing() {
-        let model = EditorModel()
-        model.finishSayHi(nil)
-        XCTAssertFalse(model.showSayHi)
-        XCTAssertEqual(HelloStore().load(), [])
-    }
 }
 
 @MainActor
@@ -250,8 +225,7 @@ final class PadSteppingTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; UserDefaults.standard.removeObject(forKey: "lastPad"); try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 4), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: home.appendingPathComponent("pads"), count: 4)
         UserDefaults.standard.set(4, forKey: "lastPad")
         let model = EditorModel()
         XCTAssertEqual(model.pad.number, 4)

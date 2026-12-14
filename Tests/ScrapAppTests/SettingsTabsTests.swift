@@ -5,7 +5,7 @@ import ScrapCore
 
 @MainActor
 final class SettingsTabsTests: XCTestCase {
-    static let tabs = ["General", "Appearance", "Editor", "About"]
+    static let tabs = ["General", "Appearance", "Editor"]
     private var home: URL!
     private var oldHome: String?
 
@@ -14,7 +14,7 @@ final class SettingsTabsTests: XCTestCase {
         try FileManager.default.createDirectory(at: home.appendingPathComponent("pads"), withIntermediateDirectories: true)
         oldHome = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
+        usePads(in: home.appendingPathComponent("pads"))
         for key in ["settingsTab", "themeFamily", "appearance"] { UserDefaults.standard.removeObject(forKey: key) }
         // The icons the app bundle carries, taken from the repo.
         let resources = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent().appendingPathComponent("Resources")
@@ -90,7 +90,7 @@ final class SettingsTabsTests: XCTestCase {
     }
 
     func testAnOldSavedTabIsStillShown() throws {
-        for old in ["Shortcuts", "Window"] {
+        for old in ["Shortcuts", "Window", "About"] {
             let rep = try render(tab: old, height: SettingsView.size.height)
             XCTAssertGreaterThan(rep.pixelsHigh, 0)
         }

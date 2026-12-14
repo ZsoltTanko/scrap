@@ -43,8 +43,7 @@ final class VibrancyTests: XCTestCase {
         let pads = home.appendingPathComponent("pads")
         try FileManager.default.createDirectory(at: pads, withIntermediateDirectories: true)
         setenv("HOME", home.path, 1)
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: pads)
         try "# Heading\nSome **bold** text and `code`\n- [ ] a task".write(to: pads.appendingPathComponent("1.md"), atomically: true, encoding: .utf8)
         UserDefaults.standard.set(true, forKey: "vibrant")
         defer { UserDefaults.standard.removeObject(forKey: "vibrant"); backdrop.close(); try? FileManager.default.removeItem(at: home) }
@@ -76,11 +75,10 @@ final class VibrancyTests: XCTestCase {
         setenv("HOME", home.path, 1)
         defer {
             if let old { setenv("HOME", old, 1) }
-            ["sayHiDone", "themeFamily", "appearance", "vibrant"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
+            ["themeFamily", "appearance", "vibrant"].forEach { UserDefaults.standard.removeObject(forKey: $0) }
             backdrop.close(); try? FileManager.default.removeItem(at: home)
         }
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: pads)
         UserDefaults.standard.set("one", forKey: "themeFamily")
         UserDefaults.standard.set("light", forKey: "appearance")
         try "hi".write(to: pads.appendingPathComponent("1.md"), atomically: true, encoding: .utf8)

@@ -21,7 +21,7 @@ func resolveTheme(family: String, appearance: Appearance, colorScheme: ColorSche
 }
 
 struct ContentView: View {
-    /// Blur radius, in points, of the editor behind a panel that sits over it (search, Say hi, the clear confirmation).
+    /// Blur radius, in points, of the editor behind a panel that sits over it (search, the clear confirmation).
     static let overlayBlur: CGFloat = 0.6
     @ObservedObject var model: EditorModel
     @AppStorage("themeFamily") private var family = Themes.defaultFamily
@@ -40,7 +40,7 @@ struct ContentView: View {
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scrapWindowed) private var windowed
 
-    private var overlayOpen: Bool { model.showSearch || model.showSayHi || model.showClear }
+    private var overlayOpen: Bool { model.showSearch || model.showClear }
 
     private var theme: Theme { resolveTheme(family: family, appearance: appearance, colorScheme: colorScheme) }
 
@@ -67,14 +67,10 @@ struct ContentView: View {
         .overlay { overlays }
         .onChange(of: model.showSearch) { _, open in if !open { refocus() } }
         .onChange(of: model.showClear) { _, open in if !open { refocus() } }
-        .onChange(of: model.showSayHi) { _, open in if !open { refocus() } }
     }
 
     private func refocus() {
-        DispatchQueue.main.async {
-            guard !model.showSayHi else { return }
-            NotificationCenter.default.post(name: .focusEditor, object: nil)
-        }
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .focusEditor, object: nil) }
     }
 
     /// Hidden buttons carry the keyboard shortcuts; the popover has no menu bar of its own.
@@ -99,7 +95,6 @@ struct ContentView: View {
     }
 
     @ViewBuilder private var overlays: some View {
-        if model.showSayHi { SayHiView(model: model, theme: theme) }
         if model.showSearch {
             ZStack {
                 Color.black.opacity(0.3).onTapGesture { model.showSearch = false }
@@ -330,7 +325,7 @@ struct CappedWidth: Layout {
     }
 }
 
-/// An error or a notice (a sync conflict, text added by a link), at the bottom of the editor while there is one.
+/// An error or a notice (a sync conflict), at the bottom of the editor while there is one.
 struct NoticeBanner: View {
     let error: String?
     let notice: String?

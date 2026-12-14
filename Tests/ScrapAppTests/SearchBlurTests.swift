@@ -28,10 +28,6 @@ final class SearchBlurTests: XCTestCase {
         try checkBlur { $0.showSearch = $1 }
     }
 
-    func testTheEditorBehindSayHiIsBlurredTheSame() throws {
-        try checkBlur { $0.showSayHi = $1 }
-    }
-
     /// Opens a panel over the editor with `toggle(model, true)` and closes it with `toggle(model, false)`.
     private func checkBlur(_ toggle: (EditorModel, Bool) -> Void) throws {
         let home = FileManager.default.temporaryDirectory.appendingPathComponent("scrap-blur-\(UUID().uuidString)")
@@ -39,9 +35,8 @@ final class SearchBlurTests: XCTestCase {
         try FileManager.default.createDirectory(at: pads, withIntermediateDirectories: true)
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
-        defer { if let old { setenv("HOME", old, 1) }; ["sayHiDone", "themeFamily", "appearance"].forEach { UserDefaults.standard.removeObject(forKey: $0) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: pads.path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        defer { if let old { setenv("HOME", old, 1) }; ["themeFamily", "appearance"].forEach { UserDefaults.standard.removeObject(forKey: $0) }; try? FileManager.default.removeItem(at: home) }
+        usePads(in: pads)
         UserDefaults.standard.set("one", forKey: "themeFamily")
         UserDefaults.standard.set("light", forKey: "appearance")
         try String(repeating: "The quick brown fox jumps over the lazy dog\n", count: 12).write(to: pads.appendingPathComponent("1.md"), atomically: true, encoding: .utf8)

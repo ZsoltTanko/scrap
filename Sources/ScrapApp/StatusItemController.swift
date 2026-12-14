@@ -120,13 +120,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return false
     }
 
-    /// `scrap://` links. A link may open a pad (and bring scrap up); adding text stays quiet and just updates the pad.
-    func application(_ application: NSApplication, open urls: [URL]) {
-        for url in urls.prefix(5) {   // a page firing a burst of links does not get to do more than a few
-            if case .opened = EditorModel.shared.handle(url) { show() }
-        }
-    }
-
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 
     // MARK: Settings that change how scrap shows up
@@ -313,7 +306,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         popover.contentViewController?.view.window?.makeKey()
         updateClickMonitors()
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            guard !EditorModel.shared.showSayHi else { return }
             NotificationCenter.default.post(name: .focusEditor, object: nil)
         }
     }
@@ -371,14 +363,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Dismissal
 
-    /// Esc: closes settings first, then the editor, unless an overlay (palette, clear, say hi) is using the key.
+    /// Esc: closes settings first, then the editor, unless an overlay (palette, clear) is using the key.
     private func installKeyMonitor() {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             MainActor.assumeIsolated {
                 guard event.keyCode == 53, !HotKeyManager.anyRecording, let self else { return event }
                 let model = EditorModel.shared
                 // Esc belongs to an overlay that is open, or to the tab title being edited (it cancels the rename).
-                if model.showSearch || model.showClear || model.showSayHi || model.renamingTab != nil { return event }
+                if model.showSearch || model.showClear || model.renamingTab != nil { return event }
                 if self.settingsPopover.isShown { self.settingsPopover.performClose(nil); return nil }
                 if self.settingsWindowController.isKey { self.settingsWindowController.hide(); return nil }
                 let editorKey = self.policy.usesWindow ? self.windowController.isKey : self.popover.isShown

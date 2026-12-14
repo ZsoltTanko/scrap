@@ -1,13 +1,9 @@
-PREFIX ?= /usr/local
 APP_DIR ?= /Applications
 SWIFTFLAGS ?=
 BUILD = build
 APP = $(BUILD)/Scrap.app
 
-VERSION = $(shell sed -n 's/.*static let version = "\(.*\)".*/\1/p' Sources/ScrapCore/ScrapCore.swift | head -1)
-DIST = $(BUILD)/dist
-
-.PHONY: build app dist install uninstall test clean icons demo
+.PHONY: build app install uninstall test clean icons
 
 build:
 	swift build -c release $(SWIFTFLAGS)
@@ -26,26 +22,12 @@ endef
 app: build
 	$(call assemble_app,$(APP),.build/release/ScrapApp)
 
-# The release build the Homebrew formula installs: universal (Apple silicon and Intel), packed as
-# scrap-<version>-macos.tar.gz holding bin/scrap and Scrap.app. Built by CI when a release is published.
-dist: ARCHS = --arch arm64 --arch x86_64
-dist:
-	swift build -c release $(ARCHS) $(SWIFTFLAGS)
-	rm -rf $(DIST) && mkdir -p $(DIST)/scrap-$(VERSION)/bin
-	$(call assemble_app,$(DIST)/scrap-$(VERSION)/Scrap.app,$$(swift build -c release $(ARCHS) --show-bin-path)/ScrapApp)
-	cp $$(swift build -c release $(ARCHS) --show-bin-path)/scrap-cli $(DIST)/scrap-$(VERSION)/bin/scrap
-	codesign --force --sign - $(DIST)/scrap-$(VERSION)/bin/scrap
-	tar -C $(DIST) -czf $(DIST)/scrap-$(VERSION)-macos.tar.gz scrap-$(VERSION)
-	cd $(DIST) && shasum -a 256 scrap-$(VERSION)-macos.tar.gz | tee scrap-$(VERSION)-macos.tar.gz.sha256
-
 install: app
 	rm -rf $(APP_DIR)/Scrap.app
 	cp -R $(APP) $(APP_DIR)/Scrap.app
-	install -d $(PREFIX)/bin
-	install .build/release/scrap-cli $(PREFIX)/bin/scrap
 
 uninstall:
-	rm -rf $(APP_DIR)/Scrap.app $(PREFIX)/bin/scrap
+	rm -rf $(APP_DIR)/Scrap.app
 
 # Regenerates the logo assets from scripts/make_icon.swift.
 icons:
@@ -61,9 +43,3 @@ test:
 
 clean:
 	rm -rf .build $(BUILD)
-
-# Regenerates the README screenshots and demo GIF from the real app views (needs Pillow).
-demo:
-	rm -rf $(BUILD)/demo
-	SCRAP_DEMO_DIR=$(CURDIR)/$(BUILD)/demo swift test --filter DemoAssetsTests
-	python3 scripts/make_demo.py $(BUILD)/demo docs

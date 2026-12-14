@@ -13,8 +13,7 @@ final class AnchorTests: XCTestCase {
         let old = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         defer { if let old { setenv("HOME", old, 1) }; try? FileManager.default.removeItem(at: home) }
-        try Config.save(Config.File(folder: home.appendingPathComponent("pads").path, pads: 7), home: home)
-        UserDefaults.standard.set(true, forKey: "sayHiDone")
+        usePads(in: home.appendingPathComponent("pads"))
         let model = EditorModel()
 
         func makeWindow(_ x: CGFloat) -> NSWindow {

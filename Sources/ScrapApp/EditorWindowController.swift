@@ -39,7 +39,6 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         NSApp.activate(ignoringOtherApps: true)
         window.makeKeyAndOrderFront(nil)
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
-            guard !EditorModel.shared.showSayHi else { return }
             NotificationCenter.default.post(name: .focusEditor, object: nil)
         }
     }
