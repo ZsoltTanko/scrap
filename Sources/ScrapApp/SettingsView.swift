@@ -30,6 +30,7 @@ struct SettingsView: View {
     @AppStorage("appearance") private var appearance = Appearance.auto
     @AppStorage("fontSize") private var fontSize = EditorFont.defaultSize
     @AppStorage("fontFamily") private var fontFamily = EditorFont.systemFamily
+    @AppStorage("lineHeight") private var lineHeight = EditorFont.defaultLineHeight
     @AppStorage("wrapLines") private var wrapLines = true
     @AppStorage("colorHighlights") private var colorHighlights = true
     @AppStorage("colorChips") private var colorChips = true
@@ -360,6 +361,16 @@ struct SettingsView: View {
                         .controlSize(.small).help("Back to \(Int(EditorFont.defaultSize)) pt")
                 }
             }
+            row("Line height") {
+                Stepper(value: lineHeightInTenths, in: EditorFont.lineHeightRange, step: 0.1) {
+                    Text(Self.lineHeightText(lineHeight)).monospacedDigit().fixedSize()
+                }
+                .help("Each line's height as a multiple of the font size. 1.2 is the font's own height, the tightest.")
+                if lineHeight != EditorFont.defaultLineHeight {
+                    Button { lineHeight = EditorFont.defaultLineHeight } label: { Image(systemName: "arrow.counterclockwise") }
+                        .controlSize(.small).help("Back to \(Self.lineHeightText(EditorFont.defaultLineHeight))")
+                }
+            }
             row("Markdown marks") {
                 Picker("", selection: $markers) {
                     Text("Hide away from cursor").tag("hide")
@@ -392,6 +403,13 @@ struct SettingsView: View {
             if bulletsOpen { CustomBulletsEditor().padding(.top, 2) }
         }
     }
+
+    /// The line height, kept to whole tenths: stepping by 0.1 in floating point drifts (1.5 + 0.1 - 0.1 need not be 1.5).
+    private var lineHeightInTenths: Binding<Double> {
+        Binding(get: { lineHeight }, set: { lineHeight = ($0 * 10).rounded() / 10 })
+    }
+
+    static func lineHeightText(_ value: Double) -> String { value.formatted(.number.precision(.fractionLength(1))) }
 
     /// Keys worth knowing.
     private var keyHints: some View {

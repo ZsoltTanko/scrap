@@ -36,6 +36,7 @@ struct ContentView: View {
     @AppStorage("vibrant") private var vibrant = false
     @AppStorage("customBullets") private var customBullets = ""
     @AppStorage("narrowColumn") private var narrowColumn = false
+    @AppStorage("lineHeight") private var lineHeight = EditorFont.defaultLineHeight
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.scrapWindowed) private var windowed
 
@@ -51,7 +52,8 @@ struct ContentView: View {
             EditorView(text: $model.text, theme: theme, fontSize: fontSize, fontFamily: fontFamily, wrap: wrapLines,
                        colorHighlights: colorHighlights, colorChips: colorChips, markers: markers, rendered: rendered,
                        selection: $model.selection, customBullets: customBullets,
-                       vibrant: vibrant, blur: overlayOpen ? Self.overlayBlur : 0, narrowColumn: narrowColumn)
+                       vibrant: vibrant, blur: overlayOpen ? Self.overlayBlur : 0, narrowColumn: narrowColumn,
+                       lineHeight: lineHeight)
                 .overlay(alignment: .bottom) { NoticeBanner(error: model.error, notice: model.notice) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)

@@ -39,17 +39,30 @@ enum EditorFont {
         (text as NSString).size(withAttributes: [.font: font]).width
     }
 
-    /// Each line's height as a multiple of its font size, as in CSS. A font's own line height is about 1.2 times its
-    /// size, which packs the lines of a paragraph tight; 1.5 is what Notion and most text meant for reading use.
-    static let lineHeight: CGFloat = 1.5
+    /// The line height setting: each line's height as a multiple of its font size, as in CSS. A font's own line height
+    /// is about 1.2 times its size, the smallest choice, which packs the lines of a paragraph tight; 1.5 is what Notion
+    /// and most text meant for reading use.
+    static let defaultLineHeight: Double = 1.5
+    static let lineHeightRange: ClosedRange<Double> = 1.2...2.0
 
-    /// The height of a line whose largest font is `size` points: `lineHeight` times that, rounded to a whole point, or
+    static func clampLineHeight(_ value: Double) -> CGFloat {
+        CGFloat(min(max(value, lineHeightRange.lowerBound), lineHeightRange.upperBound))
+    }
+
+    /// The saved line height setting.
+    static var currentLineHeight: CGFloat {
+        clampLineHeight(UserDefaults.standard.object(forKey: "lineHeight") as? Double ?? defaultLineHeight)
+    }
+
+    /// The height of a line whose largest font is `size` points: `size` times `lineHeight`, rounded to a whole point, or
     /// `natural` (the height its fonts need) if that is more.
-    static func lineHeight(forSize size: CGFloat, natural: CGFloat) -> CGFloat { max((size * lineHeight).rounded(), natural) }
+    static func lineHeight(forSize size: CGFloat, times lineHeight: CGFloat, natural: CGFloat) -> CGFloat {
+        max((size * lineHeight).rounded(), natural)
+    }
 
-    /// The height of a line of `font`.
-    static func lineHeight(for font: NSFont, layoutManager: NSLayoutManager = NSLayoutManager()) -> CGFloat {
-        lineHeight(forSize: font.pointSize, natural: layoutManager.defaultLineHeight(for: font))
+    /// The height of a line of `font`, at the saved line height unless another is given.
+    static func lineHeight(for font: NSFont, times lineHeight: CGFloat = currentLineHeight, layoutManager: NSLayoutManager = NSLayoutManager()) -> CGFloat {
+        self.lineHeight(forSize: font.pointSize, times: lineHeight, natural: layoutManager.defaultLineHeight(for: font))
     }
 
     /// How heavy bold text is. In a proportional font, Semibold: it reads clearly as bold next to regular text without

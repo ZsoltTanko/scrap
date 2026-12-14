@@ -36,6 +36,8 @@ struct EditorView: NSViewRepresentable {
     var blur: CGFloat = 0
     /// Keeps wrapped text to a column in the middle of a wide view, like a Notion page.
     var narrowColumn = false
+    /// Each line's height as a multiple of its font size.
+    var lineHeight = EditorFont.defaultLineHeight
 
     /// The narrow column's width as a multiple of the font size: the proportions of a Notion page (708 points of text
     /// at 16 point type).
@@ -166,17 +168,17 @@ struct EditorView: NSViewRepresentable {
             DispatchQueue.main.async { view.needsDisplay = true }
         }
 
-        /// Makes every line `EditorFont.lineHeight` times its largest font size, with the text centred in the added room.
+        /// Makes every line the line height setting times its largest font size, with the text centred in the added room.
         func layoutManager(_ layoutManager: NSLayoutManager, shouldSetLineFragmentRect lineFragmentRect: UnsafeMutablePointer<NSRect>,
                            lineFragmentUsedRect: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>,
                            in textContainer: NSTextContainer, forGlyphRange glyphRange: NSRange) -> Bool {
-            guard let storage = layoutManager.textStorage else { return false }
+            guard let layout = layoutManager as? ScrapLayoutManager, let storage = layout.textStorage else { return false }
             var size: CGFloat = 0
             storage.enumerateAttribute(.font, in: layoutManager.characterRange(forGlyphRange: glyphRange, actualGlyphRange: nil), options: []) { value, _, _ in
                 size = max(size, (value as? NSFont)?.pointSize ?? 0)
             }
             let natural = lineFragmentRect.pointee.height
-            let extra = EditorFont.lineHeight(forSize: size, natural: natural) - natural
+            let extra = EditorFont.lineHeight(forSize: size, times: layout.lineHeight, natural: natural) - natural
             guard extra > 0 else { return false }
             lineFragmentRect.pointee.size.height += extra
             lineFragmentUsedRect.pointee.size.height += extra
@@ -259,9 +261,10 @@ struct EditorView: NSViewRepresentable {
         }
 
         func apply(_ theme: Theme, to tv: NSTextView, force: Bool) {
-            let key = "\(theme.id)|\(parent.fontSize)|\(parent.fontFamily)|\(parent.wrap)|\(parent.colorHighlights)|\(parent.colorChips)|\(parent.markers)|\(parent.rendered)|\(parent.selectionColor?.description ?? "")|\(parent.customBullets)|\(parent.vibrant)|\(parent.narrowColumn)"
+            let key = "\(theme.id)|\(parent.fontSize)|\(parent.fontFamily)|\(parent.wrap)|\(parent.colorHighlights)|\(parent.colorChips)|\(parent.markers)|\(parent.rendered)|\(parent.selectionColor?.description ?? "")|\(parent.customBullets)|\(parent.vibrant)|\(parent.narrowColumn)|\(parent.lineHeight)"
             guard force || appliedTheme != key else { return }
             appliedTheme = key
+            (tv.layoutManager as? ScrapLayoutManager)?.lineHeight = EditorFont.clampLineHeight(parent.lineHeight)
             (tv as? ScrapTextView)?.columnWidth = parent.narrowColumn ? EditorFont.clamp(parent.fontSize) * EditorView.narrowColumnWidth : nil
             setWrap(parent.wrap, in: tv)
             tv.drawsBackground = true

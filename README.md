@@ -80,7 +80,7 @@ A few things worth knowing:
 - You can scroll past the end of a pad until its last line is at the top of the window, as in VS Code.
 - Drag the popover by its top bar to turn it into a window; the pin then keeps the window above others, and the × brings back the dropdown. Double-click the window's top bar to make it fill the screen (apart from the menu bar and Dock); double-click again to put it back.
 - A second shortcut, "Open on top" in Settings (not set until you record one), opens the window above other windows until you next hide it, without changing "Keep above other windows".
-- Settings covers the shortcuts, pad count and folder, theme, fonts, window size (in columns × rows), what shows in the menu bar and Dock, and launch at login.
+- Settings covers the shortcuts, pad count and folder, theme, fonts, line height, window size (in columns × rows), what shows in the menu bar and Dock, and launch at login.
 
 ## Configuration
 
