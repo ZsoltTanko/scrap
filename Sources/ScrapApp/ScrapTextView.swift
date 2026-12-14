@@ -23,6 +23,18 @@ final class ScrapLayoutManager: NSLayoutManager {
     var iconSize: CGFloat = 13
     var iconAdvance: CGFloat = 19
 
+    /// The empty line after a final newline (where the caret sits in an empty pad) is laid out apart from the others
+    /// and never reaches the delegate that sets their height, so it gets the same height here.
+    override func setExtraLineFragmentRect(_ fragmentRect: NSRect, usedRect: NSRect, textContainer container: NSTextContainer) {
+        var line = fragmentRect, used = usedRect
+        if let font = container.textView?.typingAttributes[.font] as? NSFont {
+            let extra = max(0, EditorFont.lineHeight(forSize: font.pointSize, natural: line.height) - line.height)
+            line.size.height += extra
+            used.size.height += extra
+        }
+        super.setExtraLineFragmentRect(line, usedRect: used, textContainer: container)
+    }
+
     /// Panels behind fenced code blocks and bars beside block quotes.
     override func drawBackground(forGlyphRange glyphsToShow: NSRange, at origin: NSPoint) {
         super.drawBackground(forGlyphRange: glyphsToShow, at: origin)
@@ -182,7 +194,7 @@ final class ScrapTextView: NSTextView {
     /// the bottom edge.
     var overscroll: CGFloat {
         guard let visible = enclosingScrollView?.contentSize.height, let font = typingAttributes[.font] as? NSFont ?? self.font else { return 0 }
-        let line = layoutManager?.defaultLineHeight(for: font) ?? font.pointSize
+        let line = EditorFont.lineHeight(for: font, layoutManager: layoutManager ?? NSLayoutManager())
         return max(0, visible - line - 2 * textContainerInset.height)
     }
 
