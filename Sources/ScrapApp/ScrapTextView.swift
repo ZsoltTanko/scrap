@@ -22,13 +22,23 @@ final class ScrapLayoutManager: NSLayoutManager {
     /// Diameter of the drawn icon, and the horizontal room reserved for it (the markers are kerned to this width).
     var iconSize: CGFloat = 13
     var iconAdvance: CGFloat = 19
+    /// Each line's height as a multiple of its font size (the line height setting). The editor's layout delegate makes
+    /// the lines this tall; a change lays the whole text out again.
+    var lineHeight = EditorFont.clampLineHeight(EditorFont.defaultLineHeight) {
+        didSet {
+            guard lineHeight != oldValue, let storage = textStorage else { return }
+            let all = NSRange(location: 0, length: storage.length)
+            invalidateLayout(forCharacterRange: all, actualCharacterRange: nil)
+            invalidateDisplay(forCharacterRange: all)
+        }
+    }
 
     /// The empty line after a final newline (where the caret sits in an empty pad) is laid out apart from the others
     /// and never reaches the delegate that sets their height, so it gets the same height here.
     override func setExtraLineFragmentRect(_ fragmentRect: NSRect, usedRect: NSRect, textContainer container: NSTextContainer) {
         var line = fragmentRect, used = usedRect
         if let font = container.textView?.typingAttributes[.font] as? NSFont {
-            let extra = max(0, EditorFont.lineHeight(forSize: font.pointSize, natural: line.height) - line.height)
+            let extra = max(0, EditorFont.lineHeight(forSize: font.pointSize, times: lineHeight, natural: line.height) - line.height)
             line.size.height += extra
             used.size.height += extra
         }
@@ -194,7 +204,8 @@ final class ScrapTextView: NSTextView {
     /// the bottom edge.
     var overscroll: CGFloat {
         guard let visible = enclosingScrollView?.contentSize.height, let font = typingAttributes[.font] as? NSFont ?? self.font else { return 0 }
-        let line = EditorFont.lineHeight(for: font, layoutManager: layoutManager ?? NSLayoutManager())
+        let layout = layoutManager as? ScrapLayoutManager
+        let line = EditorFont.lineHeight(for: font, times: layout?.lineHeight ?? EditorFont.currentLineHeight, layoutManager: layout ?? NSLayoutManager())
         return max(0, visible - line - 2 * textContainerInset.height)
     }
 

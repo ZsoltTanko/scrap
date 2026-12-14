@@ -3,14 +3,22 @@ import SwiftUI
 @testable import ScrapApp
 import ScrapCore
 
-/// Every line is 1.5 times its font size, with the text centred in it.
+/// Every line is the line height setting (1.5 unless changed) times its font size, with the text centred in it.
 @MainActor
 final class LineHeightTests: XCTestCase {
     private func find(_ v: NSView) -> ScrapTextView? { (v as? ScrapTextView) ?? v.subviews.lazy.compactMap(find).first }
 
-    private func editor(_ text: String, family: String = "system", rendered: Bool = true) throws -> (NSWindow, ScrapTextView) {
-        let host = NSHostingView(rootView: EditorView(text: .constant(text), theme: Themes.all[0], fontSize: 14, fontFamily: family, wrap: true, rendered: rendered)
+    override func tearDown() {
+        UserDefaults.standard.removeObject(forKey: "lineHeight")
+    }
+
+    private func view(_ text: String, family: String, rendered: Bool, lineHeight: Double) -> AnyView {
+        AnyView(EditorView(text: .constant(text), theme: Themes.all[0], fontSize: 14, fontFamily: family, wrap: true, rendered: rendered, lineHeight: lineHeight)
             .frame(width: 520, height: 300))
+    }
+
+    private func editor(_ text: String, family: String = "system", rendered: Bool = true, lineHeight: Double = EditorFont.defaultLineHeight) throws -> (NSWindow, ScrapTextView) {
+        let host = NSHostingView(rootView: view(text, family: family, rendered: rendered, lineHeight: lineHeight))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 520, height: 300), styleMask: [.titled], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.contentView = host
@@ -70,9 +78,51 @@ final class LineHeightTests: XCTestCase {
                        "the baseline moves down by half the added room")
     }
 
-    func testAWindowRowIsOneLine() {
-        let line = EditorFont.lineHeight(for: EditorFont.current)
-        XCTAssertEqual(line, (EditorFont.current.pointSize * 1.5).rounded())
-        XCTAssertEqual(WindowSize.contentSize(cols: 40, rows: 11).height - WindowSize.contentSize(cols: 40, rows: 10).height, line, accuracy: 1)
+    func testAWindowRowIsOneLineAtTheSavedLineHeight() {
+        func row() -> CGFloat { WindowSize.contentSize(cols: 40, rows: 11).height - WindowSize.contentSize(cols: 40, rows: 10).height }
+        let size = EditorFont.current.pointSize
+        XCTAssertEqual(row(), (size * 1.5).rounded(), accuracy: 1, "1.5 unless changed")
+        UserDefaults.standard.set(2.0, forKey: "lineHeight")
+        XCTAssertEqual(row(), (size * 2).rounded(), accuracy: 1)
+    }
+
+    // MARK: The setting
+
+    func testTheSettingSetsEveryLinesHeight() throws {
+        for (setting, expected) in [(2.0, 28.0), (1.8, 25), (1.2, 17)] {
+            let (window, tv) = try editor("first line\nsecond\n", lineHeight: setting)
+            defer { window.close() }
+            XCTAssertEqual(heights(tv, ["first", "second"]), [expected, expected], "\(setting)")
+            XCTAssertEqual(tv.layoutManager!.extraLineFragmentRect.height, expected, "the empty last line too, at \(setting)")
+        }
+    }
+
+    func testTheSmallestIsTheFontsOwnHeight() throws {
+        let (window, tv) = try editor("plain", lineHeight: EditorFont.lineHeightRange.lowerBound)
+        defer { window.close() }
+        XCTAssertEqual(heights(tv, ["plain"]), [tv.layoutManager!.defaultLineHeight(for: EditorFont.font(size: 14, family: "system"))])
+    }
+
+    func testChangingTheSettingLaysAnOpenPadOutAgain() throws {
+        let text = "first line\nsecond\nthird"
+        let (window, tv) = try editor(text)
+        defer { window.close() }
+        let before = tv.frame.height
+        let host = try XCTUnwrap(window.contentView as? NSHostingView<AnyView>)
+        host.rootView = view(text, family: "system", rendered: true, lineHeight: 2.0)
+        host.layoutSubtreeIfNeeded()
+        RunLoop.main.run(until: Date().addingTimeInterval(0.2))
+        tv.layoutManager!.ensureLayout(for: tv.textContainer!)
+        XCTAssertEqual(heights(tv, ["first", "second", "third"]), [28, 28, 28])
+        XCTAssertGreaterThan(tv.frame.height, before, "the text view grows with its lines")
+    }
+
+    func testASavedValueOutsideTheRangeIsKeptInsideIt() {
+        UserDefaults.standard.set(5.0, forKey: "lineHeight")
+        XCTAssertEqual(EditorFont.currentLineHeight, 2.0)
+        UserDefaults.standard.set(0.5, forKey: "lineHeight")
+        XCTAssertEqual(EditorFont.currentLineHeight, 1.2, accuracy: 0.001)
+        UserDefaults.standard.removeObject(forKey: "lineHeight")
+        XCTAssertEqual(EditorFont.currentLineHeight, 1.5)
     }
 }
