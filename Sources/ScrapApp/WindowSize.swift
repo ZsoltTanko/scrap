@@ -35,7 +35,7 @@ enum WindowSize {
         return (max(cols, colsRange.lowerBound), max(rows, rowsRange.lowerBound))
     }
 
-    /// `size` rounded to a whole number of columns and rows, as a terminal's window is.
+    /// `size` rounded to a whole number of columns and rows.
     static func snapped(_ size: CGSize) -> CGSize {
         let cells = cells(forContentSize: size)
         return contentSize(cols: cells.cols, rows: cells.rows)
