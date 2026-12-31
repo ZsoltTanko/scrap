@@ -6,7 +6,7 @@ import ScrapCore
 final class WindowSizeSyncTests: XCTestCase {
     private var home: URL!
     private var oldHome: String?
-    private let keys = ["windowCols", "windowRows", "fontSize"]
+    private let keys = ["windowCols", "windowRows", "fontSize", "NSWindow Frame ScrapEditorWindow"]
 
     override func setUpWithError() throws {
         home = FileManager.default.temporaryDirectory.appendingPathComponent("scrap-size-\(UUID().uuidString)")
@@ -14,6 +14,8 @@ final class WindowSizeSyncTests: XCTestCase {
         oldHome = getenv("HOME").map { String(cString: $0) }
         setenv("HOME", home.path, 1)
         usePads(in: home.appendingPathComponent("pads"))
+        // Only one window at a time can save its frame under a name, and closed windows from other tests may still hold it.
+        for window in NSApplication.shared.windows where window.frameAutosaveName == "ScrapEditorWindow" { window.setFrameAutosaveName("") }
         for key in keys { UserDefaults.standard.removeObject(forKey: key) }
     }
 
@@ -36,8 +38,9 @@ final class WindowSizeSyncTests: XCTestCase {
     func testClosingAndReopeningKeepsTheSizeAndPlace() {
         let (controller, window) = shownController()
         defer { window.close() }
-        // Moved and resized by hand (to whole cells, as dragging an edge does).
-        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: WindowSize.contentSize(cols: 40, rows: 20)))
+        // Moved and resized by hand, to a size that isn't a whole number of cells.
+        let cells = WindowSize.contentSize(cols: 40, rows: 20)
+        var frame = window.frameRect(forContentRect: NSRect(origin: .zero, size: CGSize(width: cells.width + 3, height: cells.height - 4)))
         frame.origin = NSPoint(x: 150, y: 120)
         window.setFrame(frame, display: false)
         controller.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification, object: window))
@@ -46,6 +49,42 @@ final class WindowSizeSyncTests: XCTestCase {
         controller.show()
         XCTAssertTrue(controller.isVisible)
         XCTAssertEqual(window.frame, frame, "it comes back where it was, at the same size")
+    }
+
+    func testRelaunchingKeepsTheExactSizeTheWindowWasDraggedTo() {
+        let (controller, window) = shownController()
+        let cells = WindowSize.contentSize(cols: 40, rows: 20)
+        let dragged = CGSize(width: cells.width + 3, height: cells.height - 4)
+        resize(window, to: dragged)
+        controller.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification, object: window))
+        relinquishFrameName(of: window)
+
+        let (_, relaunched) = shownController()
+        defer { relaunched.close() }
+        XCTAssertEqual(contentSize(relaunched), dragged, "not rounded to whole columns and rows")
+    }
+
+    func testRelaunchingAfterFillingTheScreenGoesBackToTheSettingsSize() {
+        let (_, window) = shownController()
+        let settings = WindowSize.current()
+        resize(window, to: CGSize(width: settings.width + 333, height: settings.height + 111))
+        relinquishFrameName(of: window)
+
+        let (_, relaunched) = shownController()
+        defer { relaunched.close() }
+        XCTAssertEqual(contentSize(relaunched), settings)
+    }
+
+    private func resize(_ window: NSWindow, to size: CGSize) {
+        window.setFrame(NSRect(origin: window.frame.origin, size: window.frameRect(forContentRect: NSRect(origin: .zero, size: size)).size), display: false)
+    }
+
+    /// Saves the window's frame and frees the name it is saved under, which only one window at a time can use, so that
+    /// the next window built picks the frame up as it does after a relaunch.
+    private func relinquishFrameName(of window: NSWindow) {
+        window.saveFrame(usingName: window.frameAutosaveName)
+        window.setFrameAutosaveName("")
+        window.close()
     }
 
     // MARK: The arithmetic
@@ -100,35 +139,54 @@ final class WindowSizeSyncTests: XCTestCase {
         XCTAssertEqual(contentSize(window).width, WindowSize.current().width, accuracy: 1)
     }
 
+    func testTheSmallestSizeFollowsTheFont() {
+        let (controller, window) = shownController()
+        defer { window.close() }
+        UserDefaults.standard.set(20.0, forKey: "fontSize")
+        controller.applySettings()
+        XCTAssertEqual(window.contentMinSize, WindowSize.contentSize(cols: WindowSize.colsRange.lowerBound, rows: WindowSize.rowsRange.lowerBound))
+    }
+
     // MARK: Resizing the window drives Settings
 
-    func testResizingTheWindowSnapsAndWritesTheColumnsAndRowsBack() {
+    func testResizingTheWindowKeepsItsExactSizeAndWritesTheNearestColumnsAndRowsBack() {
         let (controller, window) = shownController()
         defer { window.close() }
         let wanted = WindowSize.contentSize(cols: 100, rows: 30)
         // What the user drags to: close to 100 x 30, but not exactly on a cell boundary.
-        let dragged = window.frameRect(forContentRect: NSRect(origin: .zero, size: CGSize(width: wanted.width + 4, height: wanted.height - 5))).size
-        let snappedFrame = controller.snapped(window, frameSize: dragged)
-        window.setFrame(NSRect(origin: window.frame.origin, size: snappedFrame), display: false)
-        XCTAssertEqual(contentSize(window).width, wanted.width, accuracy: 0.5, "snapped to the cell grid")
-
+        let dragged = CGSize(width: wanted.width + 3, height: wanted.height - 5)
+        resize(window, to: dragged)
         controller.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification, object: window))
         XCTAssertEqual(UserDefaults.standard.integer(forKey: "windowCols"), 100)
         XCTAssertEqual(UserDefaults.standard.integer(forKey: "windowRows"), 30)
-        // The popover reads the same numbers, so both are the same size.
-        XCTAssertEqual(WindowSize.current().width, contentSize(window).width, accuracy: 0.5)
-        XCTAssertEqual(WindowSize.current().height, contentSize(window).height, accuracy: 0.5)
+        controller.applySettings()
+        XCTAssertEqual(contentSize(window), dragged, "writing them back doesn't move the window")
+    }
+
+    func testLettingGoOfAnEdgeDoesNotMoveTheWindowWhenSavingTheSizeAppliesSettings() {
+        let (controller, window) = shownController()
+        defer { window.close() }
+        // The app applies its settings on every change to them, so also between saving the columns and the rows.
+        let observer = NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { controller.applySettings() }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+        let cells = WindowSize.contentSize(cols: 60, rows: 15)
+        let dragged = CGSize(width: cells.width - 3, height: cells.height + 2)
+        resize(window, to: dragged)
+        controller.windowDidEndLiveResize(Notification(name: NSWindow.didEndLiveResizeNotification, object: window))
+        XCTAssertEqual(contentSize(window), dragged)
+        XCTAssertEqual(UserDefaults.standard.integer(forKey: "windowCols"), 60)
+        XCTAssertEqual(UserDefaults.standard.integer(forKey: "windowRows"), 15)
     }
 
     func testTheWindowCanBeMadeBiggerThanTheScreen() {
-        let (controller, window) = shownController()
+        let (_, window) = shownController()
         defer { window.close() }
         let screen = NSScreen.main?.visibleFrame.size ?? CGSize(width: 1440, height: 900)
         let huge = CGSize(width: screen.width * 1.5, height: screen.height * 1.5)
-        let proposed = window.frameRect(forContentRect: NSRect(origin: .zero, size: huge)).size
-        let allowed = window.contentRect(forFrameRect: NSRect(origin: .zero, size: controller.snapped(window, frameSize: proposed))).size
-        XCTAssertGreaterThan(allowed.width, screen.width, "dragging an edge isn't held to a share of the screen")
-        XCTAssertGreaterThan(allowed.height, screen.height)
+        XCTAssertGreaterThan(window.contentMaxSize.width, huge.width, "dragging an edge isn't held to a share of the screen")
+        XCTAssertGreaterThan(window.contentMaxSize.height, huge.height)
         XCTAssertGreaterThan(WindowSize.cells(forContentSize: huge).cols, 200, "nor to a number of columns")
     }
 
@@ -176,14 +234,6 @@ final class WindowSizeSyncTests: XCTestCase {
     func testTheTopBarIsDraggedOnlyByItsOwnHandler() {
         // If macOS also dragged it, the second click of a double-click would move the window once it had shrunk back.
         XCTAssertFalse(WindowDragHandle.DragView().mouseDownCanMoveWindow)
-    }
-
-    func testOnlyDraggingAnEdgeSnapsToWholeColumnsAndRows() {
-        let (controller, window) = shownController()
-        defer { window.close() }
-        let odd = NSSize(width: 803, height: 517)
-        XCTAssertEqual(controller.windowWillResize(window, to: odd), odd, "zooming, tiling and full screen get the size they ask for")
-        XCTAssertNotEqual(controller.snapped(window, frameSize: odd), odd)
     }
 
     func testThePopoverIsCutDownToFitTheScreen() {

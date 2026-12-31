@@ -72,11 +72,15 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
     /// The Settings size the window was last put at.
     private var settingsSize: CGSize?
 
+    /// True while a dragged size is being saved. Each number saved makes the app apply its settings at once, which would
+    /// move the window to the rounded size.
+    private var savesDraggedSize = false
+
     /// The window is as big as Settings says (columns by rows), like the popover. Changing the steppers or the font moves
     /// it to the new size, with its top-left corner staying put. Only a change to that size moves it: a size macOS gave
     /// the window (filling the screen, tiling) stays when some other setting changes.
     func syncSize() {
-        guard let window, !window.inLiveResize, !isFullScreen else { return }
+        guard let window, !window.inLiveResize, !savesDraggedSize, !isFullScreen else { return }
         let wanted = WindowSize.current()
         guard wanted != settingsSize else { return }
         settingsSize = wanted
@@ -94,18 +98,6 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
 
     // MARK: NSWindowDelegate
 
-    /// Dragging an edge steps by whole columns and rows. Anything else that resizes the window (zooming to fill the
-    /// screen, tiling, full screen) gets the size it asks for, so the window fills the space exactly.
-    func windowWillResize(_ sender: NSWindow, to frameSize: NSSize) -> NSSize {
-        sender.inLiveResize ? snapped(sender, frameSize: frameSize) : frameSize
-    }
-
-    /// `frameSize` rounded to whole columns and rows.
-    func snapped(_ window: NSWindow, frameSize: NSSize) -> NSSize {
-        let content = window.contentRect(forFrameRect: NSRect(origin: .zero, size: frameSize)).size
-        return window.frameRect(forContentRect: NSRect(origin: .zero, size: WindowSize.snapped(content))).size
-    }
-
     func windowDidExitFullScreen(_ notification: Notification) {
         if hidesAfterFullScreen {
             hidesAfterFullScreen = false
@@ -114,11 +106,14 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         syncSize()   // a Settings size change made while in full screen
     }
 
-    /// Letting go of an edge writes the new columns and rows to Settings, which the popover and the steppers read.
+    /// Letting go of an edge writes the nearest whole columns and rows to Settings, which the popover and the steppers
+    /// read. The window itself stays exactly the size it was dragged to.
     func windowDidEndLiveResize(_ notification: Notification) {
         guard let window = notification.object as? NSWindow else { return }
         let cells = WindowSize.cells(forContentSize: window.contentRect(forFrameRect: window.frame).size)
+        savesDraggedSize = true
         WindowSize.store(cols: cells.cols, rows: cells.rows)
+        savesDraggedSize = false
         settingsSize = WindowSize.current()
     }
 
@@ -152,10 +147,12 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
         host.sizingOptions = []
         window.contentViewController = host
         window.setContentSize(size)
-        window.contentMinSize = WindowSize.contentSize(cols: WindowSize.colsRange.lowerBound, rows: WindowSize.rowsRange.lowerBound)
         window.center()
-        window.setFrameAutosaveName("ScrapEditorWindow") // restores the last place (the size comes from Settings, below)
-        resize(window, toContentSize: size)
+        window.setFrameAutosaveName("ScrapEditorWindow") // restores the last place and size
+        // The last size is kept if it is the Settings size to the nearest column and row, as after dragging an edge.
+        // Any other (the window filled the screen, or Settings changed since) gives way to the Settings size.
+        if WindowSize.snapped(window.contentRect(forFrameRect: window.frame).size) != size { resize(window, toContentSize: size) }
+        settingsSize = size
         window.delegate = self
         window.title = model.pad.name
         titleObserver = model.$pad.sink { [weak window] pad in window?.title = pad.name }
@@ -164,6 +161,8 @@ final class EditorWindowController: NSObject, NSWindowDelegate {
     }
 
     private func applySettings(to window: NSWindow) {
+        // In points, so it changes with the font and line height.
+        window.contentMinSize = WindowSize.contentSize(cols: WindowSize.colsRange.lowerBound, rows: WindowSize.rowsRange.lowerBound)
         syncSize()
         window.level = model.keepsOnTop ? .floating : .normal
         let vibrant = UserDefaults.standard.bool(forKey: "vibrant")
